@@ -384,6 +384,44 @@ class LaunchGuardTests(unittest.TestCase):
         self.assertNotEqual("windows-verified", data["host"])
         self.assertNotEqual("v1.1-execute", data["mode"])
 
+    def test_longer_computer_name_does_not_take_the_verified_pc(self) -> None:
+        receipt = {
+            "glennVerified": True,
+            "state": "VerifiedIdle",
+            "identity": "Bordine, Glenn",
+            "rooftop": "28206",
+            "loginClaim": False,
+            "hostId": "laptop-host-id",
+            "machineName": "GLENN-LAPTOP",
+        }
+        both = {
+            "workers": [
+                {"workerId": "spare-worker", "machineDisplayName": "GLENN-LAPTOP2"},
+                {"workerId": "laptop-worker-1", "machineDisplayName": "GLENN-LAPTOP"},
+            ]
+        }
+        chosen = launch.live_windows_worker(both, receipt)
+        self.assertEqual("laptop-worker-1", chosen["workerId"])
+        ready = launch.build_state(both, receipt, datetime(2026, 10, 16, 16, 0, tzinfo=timezone.utc))
+        self.assertTrue(ready["verify"])
+        self.assertEqual("v1.1-execute", ready["mode"])
+        self.assertEqual("laptop-worker-1", ready["liveWorkerId"])
+
+        lookalike_only = {
+            "workers": [
+                {"workerId": "spare-worker", "machineDisplayName": "GLENN-LAPTOP2"},
+            ]
+        }
+        self.assertIsNone(launch.live_windows_worker(lookalike_only, receipt))
+        blocked = launch.build_state(
+            lookalike_only, receipt, datetime(2026, 10, 16, 16, 0, tzinfo=timezone.utc)
+        )
+        self.assertFalse(blocked["verify"])
+        self.assertFalse(blocked["glennVerified"])
+        self.assertNotEqual("v1.1-execute", blocked["mode"])
+        self.assertIsNone(blocked["liveWorkerId"])
+        self.assertEqual([], blocked["sends"])
+
     def test_windows_machine_name_still_uses_the_known_alienware_worker(self) -> None:
         snapshot = {
             "workers": [{

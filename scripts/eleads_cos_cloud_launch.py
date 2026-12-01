@@ -102,11 +102,51 @@ def _worker_id(row: dict) -> str:
     return str(row.get("workerId") or "")
 
 
+_LABEL_FIELDS = ("machineDisplayName", "displayName", "hostname", "machineId")
+
+
 def _worker_label_blob(row: dict) -> str:
-    return " ".join(
-        str(row.get(key) or "")
-        for key in ("machineDisplayName", "displayName", "hostname", "machineId")
-    )
+    return " ".join(str(row.get(key) or "") for key in _LABEL_FIELDS)
+
+
+def _label_fields(row: dict) -> list[str]:
+    values: list[str] = []
+    for key in _LABEL_FIELDS:
+        value = str(row.get(key) or "").strip()
+        if value:
+            values.append(value)
+    return values
+
+
+def _exact_machine_label(row: dict, machine: str) -> bool:
+    want = machine.strip().casefold()
+    if not want:
+        return False
+    return any(value.casefold() == want for value in _label_fields(row))
+
+
+def _extended_machine_lookalike(row: dict, machine: str) -> bool:
+    """A different PC whose name continues the receipt name with more letters or digits.
+
+    GLENN-LAPTOP2 is not GLENN-LAPTOP. A hyphenated display suffix such as
+    Alienware-18 is not this collision.
+    """
+    want = machine.strip().casefold()
+    if not want:
+        return False
+    for value in _label_fields(row):
+        text = value.casefold()
+        start = 0
+        while True:
+            found = text.find(want, start)
+            if found < 0:
+                break
+            after = found + len(want)
+            before_ok = found == 0 or not text[found - 1].isalnum()
+            if before_ok and after < len(text) and text[after].isalnum():
+                return True
+            start = found + 1
+    return False
 
 
 def _alienware_name(row: dict) -> bool:
@@ -154,10 +194,10 @@ def worker_matches_receipt(row: dict | None, receipt: dict | None) -> bool:
         return False
     worker_id = _worker_id(row)
     machine_id = str(row.get("machineId") or "")
-    labels = _worker_label_blob(row).casefold()
     if want_worker and want_worker in {worker_id, machine_id}:
         return True
-    if want_machine and want_machine in labels:
+    # Exact field equality. A joined-label substring made GLENN-LAPTOP2 match GLENN-LAPTOP.
+    if want_machine and _exact_machine_label(row, want_machine):
         return True
     return False
 
@@ -178,6 +218,11 @@ def live_windows_worker(snapshot: dict, receipt: dict | None = None) -> dict | N
             if worker_matches_receipt(row, receipt):
                 return row
         if receipt_names_live_worker(receipt):
+            return None
+        machine = str(receipt.get("machineName") or "").strip()
+        # Exact matches already returned. A longer name such as GLENN-LAPTOP2 must
+        # not fall through to Alienware or the first row and become v1.1-execute.
+        if machine and any(_extended_machine_lookalike(row, machine) for row in rows):
             return None
     # A still-listed retired process must not hide the live Alienware worker.
     for row in rows:
