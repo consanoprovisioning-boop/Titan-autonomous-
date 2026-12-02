@@ -113,8 +113,11 @@ public class PolicyTests
     {
         Assert.NotNull(Consent.BlockReason(null));
         Assert.Contains("consent", Consent.BlockReason("Customer replied STOP") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("DNT on the cell") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Funding", Consent.BlockReason("unable to obtain funding") ?? "");
         Assert.Null(Consent.BlockReason("Called yesterday. Interested in a Sentra."));
+        Assert.Null(Consent.BlockReason("Customer didnt answer. Left a voicemail."));
+        Assert.Null(Consent.BlockReason("couldnt reach him. wouldnt pick up. hadnt called back."));
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
     }

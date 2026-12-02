@@ -15,8 +15,8 @@ public static class Consent
             return "Funding bypass — no later inquiry on file in this text.";
         }
 
-        if (Contains(text, "do not text", "dnt", "opt-out", "opt out", "unsubscribe", "hard bounce")
-            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\bstop\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        if (Contains(text, "do not text", "opt-out", "opt out", "unsubscribe", "hard bounce")
+            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(dnt|stop)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
         {
             return "SMS/email consent block (DNT, Stop, opt-out, or bounce).";
         }
