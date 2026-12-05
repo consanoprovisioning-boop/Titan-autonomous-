@@ -15,8 +15,7 @@ public static class Consent
             return "Funding bypass — no later inquiry on file in this text.";
         }
 
-        if (Contains(text, "do not text", "dnt", "opt-out", "opt out", "unsubscribe", "hard bounce")
-            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\bstop\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        if (SmsOrEmailRefused(text))
         {
             return "SMS/email consent block (DNT, Stop, opt-out, or bounce).";
         }
@@ -48,6 +47,31 @@ public static class Consent
         }
 
         return Contains(text, "you are approved", "you're approved", "$", "/mo", "per month", "apr ", " at apr", "rebate of", "i can get you", "guaranteed payment", "we will pay");
+    }
+
+    private static bool SmsOrEmailRefused(string text)
+    {
+        if (Contains(text, "do not text", "do not email", "dnt", "opt-out", "opt out", "unsubscribe", "hard bounce"))
+        {
+            return true;
+        }
+
+        // STOPALL is its own carrier keyword. A bare "stop" boundary does not see it.
+        if (System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"\b(?:stop|stopall)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        {
+            return true;
+        }
+
+        // "dont text" / "don't email" never contain the spelled-out "do not ..." phrases.
+        // Straighten curly apostrophes only for this check so "didn't" still is not "dnt".
+        var straight = text.Replace('\u2019', '\'').Replace('\u2018', '\'');
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            straight,
+            @"\bdon'?t\s+(?:text|email)s?\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
 
     private static bool Contains(string text, params string[] needles)
