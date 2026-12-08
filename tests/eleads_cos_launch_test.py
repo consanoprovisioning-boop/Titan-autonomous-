@@ -15,6 +15,25 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import eleads_cos_cloud_launch as launch  # noqa: E402
 
 
+def _cmd_line(script: str, startswith: str) -> str:
+    matches = [line.strip() for line in script.splitlines() if line.strip().startswith(startswith)]
+    if len(matches) != 1:
+        raise AssertionError(matches)
+    return matches[0]
+
+
+def _cmd_k_command(start_line: str) -> str:
+    """Child command after cmd.exe /K quote stripping (first and last quote removed)."""
+    marker = " cmd /k "
+    idx = start_line.lower().find(marker)
+    if idx < 0:
+        raise AssertionError(start_line)
+    remainder = start_line[idx + len(marker):]
+    if remainder.startswith('"') and remainder.endswith('"') and len(remainder) >= 2:
+        return remainder[1:-1]
+    return remainder
+
+
 class LaunchGuardTests(unittest.TestCase):
     def test_rooftop_guard_rejects_6220(self) -> None:
         self.assertFalse(launch.rooftop_allowed("6220"))
@@ -147,6 +166,25 @@ class LaunchGuardTests(unittest.TestCase):
         self.assertIn("do not run", launch.lower())
         self.assertIn("system32", launch.lower())
         self.assertIn("host.json", launch.lower())
+
+    def test_launch_cos_live_quotes_do_not_swallow_the_worker(self) -> None:
+        """%~dp0 always ends in a backslash. A quote after that slash is escaped, so cd fails and agent never starts."""
+        deploy = (ROOT / "deploy/alienware-local-program/LAUNCH-COS-LIVE.cmd").read_bytes().replace(b"\r\n", b"\n").decode("ascii")
+        published = (ROOT / "dist/titan-chief-win-x64/LAUNCH-COS-LIVE.cmd").read_bytes().replace(b"\r\n", b"\n").decode("ascii")
+        self.assertEqual(deploy, published)
+        folder = r"C:\Users\Glenn Bordine\AppData\Local\TitanChief\app"
+        for text in (deploy, published):
+            self.assertNotIn('"%~dp0"', text)
+            expanded = text.replace("%~dp0", folder + "\\")
+            cd = _cmd_line(expanded, 'cd /d "')
+            self.assertTrue(cd.startswith('cd /d "'))
+            self.assertTrue(cd.endswith('"'))
+            self.assertFalse(cd.endswith('\\"'))
+            start = _cmd_line(expanded, 'start "')
+            self.assertIn("/D ", start)
+            self.assertNotIn(" && ", start)
+            child = _cmd_k_command(start)
+            self.assertEqual("agent worker start --verbose", child)
 
     def test_verify_receipt_matches_local_marker(self) -> None:
         self.assertTrue(launch.verify_receipt_ok({
