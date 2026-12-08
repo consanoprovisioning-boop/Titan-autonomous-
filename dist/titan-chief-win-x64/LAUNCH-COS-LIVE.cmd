@@ -4,7 +4,7 @@ REM Windows COS live launcher. cmd.exe only. No PowerShell. No execution-policy 
 REM Starts the Cursor worker on THIS PC. Does not open Eleads. Does not type a password.
 REM Do not run from C:\Windows\system32. Another program named Titan.cmd is on PATH.
 
-cd /d "%~dp0"
+cd /d "%~dp0."
 echo %CD% | find /I "\system32" >nul
 if not errorlevel 1 (
   echo Do not run LAUNCH-COS-LIVE.cmd from C:\Windows\system32.
@@ -23,7 +23,7 @@ if errorlevel 1 (
 )
 
 echo Starting Cursor worker in a new window. Leave that window open.
-start "Titan Cursor worker" cmd /k "cd /d "%~dp0" && agent worker start --verbose"
+start "Titan Cursor worker" /D "%~dp0." cmd /k "agent worker start --verbose"
 
 set "NEED_INSTALL="
 if not exist "%LOCALAPPDATA%\TitanChief\app\Titan.ChiefOfStaff.exe" set "NEED_INSTALL=1"
