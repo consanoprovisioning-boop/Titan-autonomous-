@@ -83,6 +83,13 @@ public class LaunchGuardTests
         Assert.Null(Policy.AppointmentSetBlock("Wednesday at 2 pm"));
         Assert.False(Policy.HasCustomerDayAndTime("Maybe Saturday"));
         Assert.True(Policy.HasCustomerDayAndTime("Saturday at 10:30 AM"));
+        Assert.NotNull(Policy.AppointmentSetBlock("Can I look at 1 on Saturday?"));
+        Assert.NotNull(Policy.AppointmentSetBlock("Looking at 2 Titans on Friday"));
+        Assert.NotNull(Policy.AppointmentSetBlock("I looked at 3 cars Monday"));
+        Assert.False(Policy.HasCustomerDayAndTime("Can I look at 1 on Saturday?"));
+        Assert.Null(Policy.AppointmentSetBlock("I can look at 2 pm on Saturday"));
+        Assert.Null(Policy.AppointmentSetBlock("I'll look at 10:30 on Saturday"));
+        Assert.True(Policy.HasCustomerDayAndTime("Saturday at 10"));
     }
 
     [Fact]
