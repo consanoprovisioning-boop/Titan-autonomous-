@@ -135,7 +135,72 @@ public static class Policy
         }
 
         return DayInCorrespondence.IsMatch(correspondence)
-               && ClockTimeInCorrespondence.IsMatch(correspondence);
+               && HasClockTime(correspondence);
+    }
+
+    private static bool HasClockTime(string text)
+    {
+        foreach (System.Text.RegularExpressions.Match match in ClockTimeInCorrespondence.Matches(text))
+        {
+            if (!IsLookAtVehicleCount(text, match))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// "look at 1" and "looking at 2 Titans" count vehicles. They are not a clock hour.
+    /// A real time still counts: "look at 2 pm" and "look at 10:30".
+    /// </summary>
+    private static bool IsLookAtVehicleCount(string text, System.Text.RegularExpressions.Match match)
+    {
+        if (!match.Value.StartsWith("at", StringComparison.OrdinalIgnoreCase)
+            || match.Value.Contains(':')
+            || FollowedByMeridiem(text, match.Index + match.Length))
+        {
+            return false;
+        }
+
+        var word = PreviousWord(text, match.Index);
+        return word.Equals("look", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("looks", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("looked", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("looking", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool FollowedByMeridiem(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        if (index >= text.Length)
+        {
+            return false;
+        }
+
+        return Meridiem.IsMatch(text[index..]);
+    }
+
+    private static string PreviousWord(string text, int index)
+    {
+        var i = index - 1;
+        while (i >= 0 && char.IsWhiteSpace(text[i]))
+        {
+            i--;
+        }
+
+        var end = i;
+        while (i >= 0 && char.IsLetter(text[i]))
+        {
+            i--;
+        }
+
+        return end < 0 ? "" : text.Substring(i + 1, end - i);
     }
 
     public static string? AppointmentSetBlock(string? correspondence)
@@ -154,6 +219,10 @@ public static class Policy
 
     private static readonly System.Text.RegularExpressions.Regex ClockTimeInCorrespondence = new(
         @"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly System.Text.RegularExpressions.Regex Meridiem = new(
+        @"^(?:a\.?m\.?|p\.?m\.?)\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     public static bool AppointmentWindowOpen(DateTimeOffset candidateEt, bool customerRequestedTuesday)
