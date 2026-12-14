@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-14 — CHECKIN does not replace a real Chrome tab
+
+When no Eleads tab is open, CHECKIN used to navigate the first Chrome tab to the login URL. A mail draft or another unsaved page in that tab was discarded. CHECKIN now reuses a blank or New Tab page, and otherwise opens the login in a new tab.
+
 ## 2026-10-18 — Windows COS operator (separate from the Linux cloud agent)
 
 A Linux cloud agent cannot switch OS or start Eleads. The Windows operator is a different agent: `.cursor/agents/windows-titan-cos.md` and `.cursor/skills/windows-titan-cos-host/SKILL.md`. Glenn double-clicks `LAUNCH-COS-LIVE.cmd` on the Windows PC. That starts `agent worker start --verbose` locally. It does not open Eleads and does not type a password. Then CHECKIN / Verify as before.
