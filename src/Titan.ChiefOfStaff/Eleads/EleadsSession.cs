@@ -51,16 +51,38 @@ public sealed class EleadsSession : IAsyncDisposable
                 throw new InvalidOperationException("Chrome CDP has no page to open.");
             }
 
-            if (!EleadsOpenGuard.IsEleadsUrl(_pages[0].Url))
+            var pageUrls = new string?[_pages.Count];
+            for (var i = 0; i < _pages.Count; i++)
             {
-                await _pages[0].GotoAsync(target, new PageGotoOptions
-                {
-                    WaitUntil = WaitUntilState.DOMContentLoaded,
-                    Timeout = 45000
-                });
+                pageUrls[i] = _pages[i].Url;
             }
 
-            snapshots[0] = await ChromeAttach.CaptureAsync(_pages[0]);
+            // A real tab (mail, a loan app, another CRM) must stay put. CHECKIN
+            // only replaces a blank tab, and otherwise opens the login in a new tab.
+            var blank = EleadsOpenGuard.BlankTabToReuse(pageUrls);
+            IPage loginPage;
+            int snapshotIndex;
+            if (blank is int reuse)
+            {
+                loginPage = _pages[reuse];
+                snapshotIndex = reuse;
+            }
+            else
+            {
+                loginPage = await _pages[0].Context.NewPageAsync();
+                snapshotIndex = _pages.Count;
+                _pages.Add(loginPage);
+                snapshots.Insert(snapshotIndex, new PageSnapshot(
+                    loginPage.Url,
+                    [new FrameSnapshot(loginPage.Url, "")]));
+            }
+
+            await loginPage.GotoAsync(target, new PageGotoOptions
+            {
+                WaitUntil = WaitUntilState.DOMContentLoaded,
+                Timeout = 45000
+            });
+            snapshots[snapshotIndex] = await ChromeAttach.CaptureAsync(loginPage);
         }
 
         Apply(EleadsInspection.Choose(snapshots));
