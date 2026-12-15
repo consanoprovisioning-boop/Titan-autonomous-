@@ -152,8 +152,10 @@ public static class Policy
         @"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+    // A bare "at 10" is a clock. "at 10,000" / "at 10 miles" continue a mileage figure,
+    // and "at 2.9" is a rate. A comma then a word ("at 10, I'll be there") stays a time.
     private static readonly System.Text.RegularExpressions.Regex ClockTimeInCorrespondence = new(
-        @"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b",
+        @"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b(?!,\d)(?!\.(?![0-5]\d\b)\d)(?!\s*miles?\b)",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     public static bool AppointmentWindowOpen(DateTimeOffset candidateEt, bool customerRequestedTuesday)
