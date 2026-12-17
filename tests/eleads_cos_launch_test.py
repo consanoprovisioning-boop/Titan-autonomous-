@@ -15,6 +15,49 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import eleads_cos_cloud_launch as launch  # noqa: E402
 
 
+def _msvcrt_argv(command: str) -> list[str]:
+    """Split a command the way the Microsoft C runtime splits argv.
+
+    A backslash immediately before a quote escapes that quote. An odd number of
+    backslashes leaves a literal quote inside the argument instead of ending it.
+    """
+    args: list[str] = []
+    i = 0
+    n = len(command)
+    while i < n:
+        while i < n and command[i] in " \t":
+            i += 1
+        if i >= n:
+            break
+        arg: list[str] = []
+        in_quotes = False
+        while i < n:
+            ch = command[i]
+            if ch == "\\":
+                slashes = 0
+                while i < n and command[i] == "\\":
+                    slashes += 1
+                    i += 1
+                if i < n and command[i] == '"':
+                    arg.append("\\" * (slashes // 2))
+                    if slashes % 2 == 1:
+                        arg.append('"')
+                        i += 1
+                    continue
+                arg.append("\\" * slashes)
+                continue
+            if ch == '"':
+                in_quotes = not in_quotes
+                i += 1
+                continue
+            if ch in " \t" and not in_quotes:
+                break
+            arg.append(ch)
+            i += 1
+        args.append("".join(arg))
+    return args
+
+
 class LaunchGuardTests(unittest.TestCase):
     def test_rooftop_guard_rejects_6220(self) -> None:
         self.assertFalse(launch.rooftop_allowed("6220"))
@@ -147,6 +190,21 @@ class LaunchGuardTests(unittest.TestCase):
         self.assertIn("do not run", launch.lower())
         self.assertIn("system32", launch.lower())
         self.assertIn("host.json", launch.lower())
+
+    def test_install_xcopy_destination_is_not_an_escaped_quote(self) -> None:
+        """xcopy.exe uses the C runtime parser. A destination ending in backslash-quote
+        is an escaped quote, so the copy target is invalid and INSTALL never enrolls."""
+        deploy = (ROOT / "deploy/alienware-local-program/INSTALL.cmd").read_bytes().replace(b"\r\n", b"\n").decode("ascii")
+        published = (ROOT / "dist/titan-chief-win-x64/INSTALL.cmd").read_bytes().replace(b"\r\n", b"\n").decode("ascii")
+        self.assertEqual(deploy, published)
+        app = r"C:\Users\Glenn Bordine\AppData\Local\TitanChief\app"
+        src = r"C:\Users\Glenn Bordine\Desktop\titan-chief-win-x64"
+        xcopy_lines = [line.strip() for line in deploy.splitlines() if line.strip().lower().startswith("xcopy ")]
+        self.assertEqual(["xcopy /E /I /Y \"%SRC%\\*\" \"%APP%\""], xcopy_lines)
+        expanded = xcopy_lines[0].replace("%SRC%", src).replace("%APP%", app)
+        argv = _msvcrt_argv(expanded)
+        self.assertEqual(["xcopy", "/E", "/I", "/Y", src + r"\*", app], argv)
+        self.assertNotIn('"', argv[-1])
 
     def test_verify_receipt_matches_local_marker(self) -> None:
         self.assertTrue(launch.verify_receipt_ok({
