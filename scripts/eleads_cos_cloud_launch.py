@@ -113,14 +113,50 @@ def _alienware_name(row: dict) -> bool:
     return "Alienware-18" in _worker_label_blob(row)
 
 
-def worker_looks_like_linux_cloud(row: dict) -> bool:
-    blob = " ".join(
+def _worker_host_blob(row: dict) -> str:
+    return " ".join(
         str(row.get(key) or "")
         for key in ("displayName", "directory", "workspacePath", "machineDisplayName", "hostname")
     ).casefold()
+
+
+def _has_windows_drive(blob: str) -> bool:
+    import re
+
+    if "\\\\" in blob:
+        return True
+    return re.search(r"(?:^|[\s\"'])[a-z]:[\\/]", blob) is not None
+
+
+def _posix_root(blob: str, root: str) -> bool:
+    start = 0
+    while True:
+        found = blob.find(root, start)
+        if found < 0:
+            return False
+        after = found + len(root)
+        boundary = after >= len(blob) or blob[after] in "/ \t"
+        before = found == 0 or blob[found - 1].isspace()
+        if boundary and before:
+            return True
+        start = found + 1
+
+
+def worker_looks_like_linux_cloud(row: dict) -> bool:
+    """True for a Linux, Mac, or other non-Windows host.
+
+    A POSIX path with no Windows drive letter is not an enrolled Windows PC.
+    """
+    blob = _worker_host_blob(row)
+    if any(marker in blob for marker in ("/home/", "/workspace", "/usr/", "linux", "ubuntu")):
+        return True
+    if _has_windows_drive(blob):
+        return False
+    if any(marker in blob for marker in ("darwin", "macos")):
+        return True
     return any(
-        marker in blob
-        for marker in ("/home/", "/workspace", "/usr/", "linux", "ubuntu")
+        _posix_root(blob, root)
+        for root in ("/agent", "/users", "/root", "/private", "/opt", "/var", "/tmp", "/home", "/usr", "/workspace")
     )
 
 
