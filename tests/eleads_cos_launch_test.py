@@ -408,6 +408,62 @@ class LaunchGuardTests(unittest.TestCase):
         self.assertTrue(state["verify"])
         self.assertEqual("v1.1-execute", state["mode"])
 
+    def test_posix_worker_does_not_inherit_a_windows_verify_receipt(self) -> None:
+        receipt = {
+            "glennVerified": True,
+            "state": "VerifiedIdle",
+            "identity": "Bordine, Glenn",
+            "rooftop": "28206",
+            "loginClaim": False,
+            "hostId": "enrolled-host-a",
+            "machineName": "DESKTOP-ALIENWARE",
+        }
+        moment = datetime(2026, 12, 18, 16, 0, tzinfo=timezone.utc)
+        posix_rows = [
+            {
+                "workerId": "cloud-agent-1",
+                "displayName": "cursor-cloud",
+                "directory": "/agent/repos/Titan-autonomous-",
+                "hostname": "cursor",
+            },
+            {
+                "workerId": "mac-1",
+                "displayName": "Glenn-MacBook",
+                "directory": "/Users/glenn/Projects",
+            },
+            {
+                "workerId": "opt-1",
+                "displayName": "build-box",
+                "directory": "/opt/cursor",
+            },
+        ]
+        for row in posix_rows:
+            self.assertFalse(launch.is_enrolled_windows_worker(row))
+            state = launch.build_state({"workers": [row]}, receipt, moment)
+            self.assertFalse(state["workerOnline"])
+            self.assertFalse(state["verify"])
+            self.assertNotEqual("v1.1-execute", state["mode"])
+            self.assertEqual([], state["sends"])
+
+        windows = {
+            "workerId": "laptop-worker-1",
+            "machineDisplayName": "GLENN-LAPTOP",
+            "directory": "C:/Users/Glenn/AppData/Local/TitanChief/app",
+        }
+        self.assertTrue(launch.is_enrolled_windows_worker(windows))
+        mixed = launch.build_state(
+            {"workers": [posix_rows[0], windows]},
+            {
+                **receipt,
+                "machineName": "GLENN-LAPTOP",
+            },
+            moment,
+        )
+        self.assertEqual("laptop-worker-1", mixed["liveWorkerId"])
+        self.assertTrue(mixed["verify"])
+        self.assertEqual("v1.1-execute", mixed["mode"])
+        self.assertEqual(1, mixed["onlineWorkerCount"])
+
 
 if __name__ == "__main__":
     unittest.main()
