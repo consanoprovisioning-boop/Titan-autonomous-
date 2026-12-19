@@ -79,7 +79,6 @@ def sms_open(instant: datetime) -> bool:
 _DAY_IN_CORRESPONDENCE = re.compile(
     r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
     r"mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|"
-    r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|"
     r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
     re.IGNORECASE,
 )
@@ -123,7 +122,21 @@ def _has_clock_time(text: str) -> bool:
 def appointment_set_allowed(correspondence: str | None) -> bool:
     if correspondence is None or not correspondence.strip():
         return False
-    return _DAY_IN_CORRESPONDENCE.search(correspondence) is not None and _has_clock_time(correspondence)
+    return _has_day(correspondence) and _has_clock_time(correspondence)
+
+
+def _has_day(correspondence: str) -> bool:
+    return _DAY_IN_CORRESPONDENCE.search(correspondence) is not None or _has_calendar_slash_date(correspondence)
+
+
+def _has_calendar_slash_date(correspondence: str) -> bool:
+    # 24/7 and 13/40 are not visit dates. A slash pair counts only as month/day.
+    for match in re.finditer(r"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b", correspondence):
+        month = int(match.group(1))
+        day = int(match.group(2))
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            return True
+    return False
 
 
 def _worker_id(row: dict) -> str:
