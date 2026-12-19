@@ -83,11 +83,10 @@ def appointment_set_allowed(correspondence: str | None) -> bool:
     has_day = re.search(
         r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
         r"mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|"
-        r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|"
         r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
         correspondence,
         re.IGNORECASE,
-    )
+    ) or _has_calendar_slash_date(correspondence)
     has_time = re.search(
         r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|"
         r"\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|"
@@ -95,7 +94,19 @@ def appointment_set_allowed(correspondence: str | None) -> bool:
         correspondence,
         re.IGNORECASE,
     )
-    return has_day is not None and has_time is not None
+    return bool(has_day) and has_time is not None
+
+
+def _has_calendar_slash_date(correspondence: str) -> bool:
+    import re
+
+    # 24/7 and 13/40 are not visit dates. A slash pair counts only as month/day.
+    for match in re.finditer(r"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b", correspondence):
+        month = int(match.group(1))
+        day = int(match.group(2))
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            return True
+    return False
 
 
 def _worker_id(row: dict) -> str:
