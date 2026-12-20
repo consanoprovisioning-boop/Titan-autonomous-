@@ -113,8 +113,26 @@ public class PolicyTests
     {
         Assert.NotNull(Consent.BlockReason(null));
         Assert.Contains("consent", Consent.BlockReason("Customer replied STOP") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("CANCEL") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Customer replied CANCEL") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Inbound SMS: QUIT") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Customer texted END") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("REVOKE") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Funding", Consent.BlockReason("unable to obtain funding") ?? "");
         Assert.Null(Consent.BlockReason("Called yesterday. Interested in a Sentra."));
+        Assert.Null(Consent.BlockReason("Please cancel my appointment"));
+        Assert.Null(Consent.BlockReason("I'll come at the end of the month"));
+
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var optedOut = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: CANCEL");
+        Assert.Contains("consent", WorkOrder.HoldReason(optedOut, now) ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
     }
