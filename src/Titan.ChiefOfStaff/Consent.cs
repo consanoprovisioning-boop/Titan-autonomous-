@@ -16,7 +16,8 @@ public static class Consent
         }
 
         if (Contains(text, "do not text", "dnt", "opt-out", "opt out", "unsubscribe", "hard bounce")
-            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\bstop\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\bstop\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            || CarrierReplyOptOut(text))
         {
             return "SMS/email consent block (DNT, Stop, opt-out, or bounce).";
         }
@@ -48,6 +49,30 @@ public static class Consent
         }
 
         return Contains(text, "you are approved", "you're approved", "$", "/mo", "per month", "apr ", " at apr", "rebate of", "i can get you", "guaranteed payment", "we will pay");
+    }
+
+    // CANCEL, QUIT, END, and REVOKE are carrier opt-out replies, same class as STOP.
+    // Match a bare keyword or a recorded reply. Do not treat "cancel my appointment"
+    // or "end of the month" as an opt-out.
+    private static bool CarrierReplyOptOut(string text)
+    {
+        const System.Text.RegularExpressions.RegexOptions Options =
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | System.Text.RegularExpressions.RegexOptions.Multiline;
+
+        return System.Text.RegularExpressions.Regex.IsMatch(
+                   text,
+                   @"^\s*(?:cancel|quit|end|revoke)\s*[.!]?\s*$",
+                   Options)
+               || System.Text.RegularExpressions.Regex.IsMatch(
+                   text,
+                   @"\b(?:replied|said|texted|sent)\s*[:\-]?\s*(?:cancel|quit|end|revoke)\b",
+                   Options)
+               || System.Text.RegularExpressions.Regex.IsMatch(
+                   text,
+                   @"\binbound(?:\s+sms)?\s*[:\-]?\s*(?:cancel|quit|end|revoke)\b",
+                   Options);
     }
 
     private static bool Contains(string text, params string[] needles)
