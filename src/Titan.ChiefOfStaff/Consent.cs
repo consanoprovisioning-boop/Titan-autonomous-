@@ -15,9 +15,7 @@ public static class Consent
             return "Funding bypass — no later inquiry on file in this text.";
         }
 
-        if (Contains(text, "do not text", "dnt", "opt-out", "opt out", "unsubscribe", "hard bounce")
-            || System.Text.RegularExpressions.Regex.IsMatch(text, @"\bstop\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-            || CarrierReplyOptOut(text))
+        if (SmsOrEmailRefused(text))
         {
             return "SMS/email consent block (DNT, Stop, opt-out, or bounce).";
         }
@@ -27,7 +25,8 @@ public static class Consent
             return "Do-not-call. Phone is closed. Email/SMS still require their own permission.";
         }
 
-        if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact"))
+        if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact")
+            || ContactRefused(text))
         {
             return "Customer asked off or ended the search.";
         }
@@ -49,6 +48,51 @@ public static class Consent
         }
 
         return Contains(text, "you are approved", "you're approved", "$", "/mo", "per month", "apr ", " at apr", "rebate of", "i can get you", "guaranteed payment", "we will pay");
+    }
+
+    // "do not text" / "opt out" / STOP already block. These replies are the same
+    // revocation in ordinary SMS wording and previously left the lead qualified.
+    private static bool SmsOrEmailRefused(string text)
+    {
+        if (Contains(
+                text,
+                "do not text",
+                "dnt",
+                "opt-out",
+                "opt out",
+                "optout",
+                "unsubscribe",
+                "hard bounce",
+                "do not sms",
+                "do not message",
+                "no more text",
+                "no more texts",
+                "no more texting",
+                "no more messages"))
+        {
+            return true;
+        }
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(
+                text,
+                @"\bstop\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            return true;
+        }
+
+        if (CarrierReplyOptOut(text))
+        {
+            return true;
+        }
+
+        var straight = StraightApostrophes(text);
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            straight,
+            @"\b(?:don'?t|do\s+not)\s+(?:sms|message)s?\b|\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | System.Text.RegularExpressions.RegexOptions.Multiline);
     }
 
     // CANCEL, QUIT, END, and REVOKE are carrier opt-out replies, same class as STOP.
@@ -74,6 +118,19 @@ public static class Consent
                    @"\binbound(?:\s+sms)?\s*[:\-]?\s*(?:cancel|quit|end|revoke)\b",
                    Options);
     }
+
+    private static bool ContactRefused(string text)
+    {
+        var straight = StraightApostrophes(text);
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            straight,
+            @"\b(?:don'?t|do\s+not)\s+contact\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    private static string StraightApostrophes(string text)
+        => text.Replace('\u2019', '\'').Replace('\u2018', '\'');
 
     private static bool Contains(string text, params string[] needles)
         => needles.Any(n => text.Contains(n, StringComparison.OrdinalIgnoreCase));
