@@ -118,13 +118,24 @@ public class PolicyTests
         Assert.Contains("consent", Consent.BlockReason("Inbound SMS: QUIT") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Customer texted END") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("REVOKE") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please remove me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Inbound SMS: Please remove me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Remove me from your list") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Take me off your list") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Do not SMS me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Don't SMS me anymore") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("No more texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("optout") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Please don't contact me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Don\u2019t contact me again") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Funding", Consent.BlockReason("unable to obtain funding") ?? "");
         Assert.Null(Consent.BlockReason("Called yesterday. Interested in a Sentra."));
         Assert.Null(Consent.BlockReason("Please cancel my appointment"));
         Assert.Null(Consent.BlockReason("I'll come at the end of the month"));
+        Assert.Null(Consent.BlockReason("Please remove me from Saturday's appointment"));
 
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
-        var optedOut = new OrganizerRow(
+        var cancelReply = new OrganizerRow(
             "Pat",
             "Bordine, Glenn",
             WorkQueue.NewLeads,
@@ -132,7 +143,19 @@ public class PolicyTests
             null,
             false,
             "Inbound SMS: CANCEL");
-        Assert.Contains("consent", WorkOrder.HoldReason(optedOut, now) ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", WorkOrder.HoldReason(cancelReply, now) ?? "", StringComparison.OrdinalIgnoreCase);
+        var optedOut = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: Please remove me");
+        Assert.Contains(
+            "consent",
+            WorkOrder.HoldReason(optedOut, now) ?? "",
+            StringComparison.OrdinalIgnoreCase);
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
     }
