@@ -26,7 +26,12 @@ public static class Consent
         }
 
         if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact")
-            || ContactRefused(text))
+            || ContactRefused(text)
+            || System.Text.RegularExpressions.Regex.IsMatch(
+                text,
+                @"\bnot in market\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
         {
             return "Customer asked off or ended the search.";
         }
