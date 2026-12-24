@@ -124,6 +124,10 @@ class LaunchGuardTests(unittest.TestCase):
         self.assertFalse(launch.appointment_set_allowed("I live at 10 miles out, so Saturday works."))
         self.assertFalse(launch.appointment_set_allowed("The Saturday special is priced at 2.9%"))
         self.assertFalse(launch.appointment_set_allowed("at 12,000 on Friday"))
+        self.assertTrue(launch.appointment_set_allowed("See you 10/5 at 10am"))
+        self.assertTrue(launch.appointment_set_allowed("Open 24/7, see you Saturday at 10am"))
+        self.assertFalse(launch.appointment_set_allowed("We're available 24/7, call me at 3"))
+        self.assertFalse(launch.appointment_set_allowed("Hours 13/40, call at 10"))
 
     def test_cloud_host_refuses_to_open_eleads(self) -> None:
         source = (ROOT / "scripts" / "eleads_cos_cloud_launch.py").read_text(encoding="utf-8")

@@ -134,7 +134,7 @@ public static class Policy
             return false;
         }
 
-        return DayInCorrespondence.IsMatch(correspondence)
+        return HasDayInCorrespondence(correspondence)
                && HasClockTime(correspondence);
     }
 
@@ -203,6 +203,38 @@ public static class Policy
         return end < 0 ? "" : text.Substring(i + 1, end - i);
     }
 
+    private static bool HasDayInCorrespondence(string correspondence)
+    {
+        if (DayInCorrespondence.IsMatch(correspondence))
+        {
+            return true;
+        }
+
+        foreach (System.Text.RegularExpressions.Match match in SlashDateInCorrespondence.Matches(correspondence))
+        {
+            if (IsCalendarSlashDate(match.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // 24/7 and 13/40 are not visit dates. A slash pair counts only as month/day.
+    private static bool IsCalendarSlashDate(string value)
+    {
+        var parts = value.Split('/');
+        if (parts.Length < 2
+            || !int.TryParse(parts[0], out var month)
+            || !int.TryParse(parts[1], out var day))
+        {
+            return false;
+        }
+
+        return month is >= 1 and <= 12 && day is >= 1 and <= 31;
+    }
+
     public static string? AppointmentSetBlock(string? correspondence)
     {
         if (!HasCustomerDayAndTime(correspondence))
@@ -214,7 +246,11 @@ public static class Policy
     }
 
     private static readonly System.Text.RegularExpressions.Regex DayInCorrespondence = new(
-        @"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
+        @"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly System.Text.RegularExpressions.Regex SlashDateInCorrespondence = new(
+        @"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     // A bare "at 10" is a clock. "at 10,000" / "at 10 miles" continue a mileage figure,
