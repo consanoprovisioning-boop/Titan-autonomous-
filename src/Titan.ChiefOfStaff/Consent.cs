@@ -57,6 +57,8 @@ public static class Consent
 
     // "do not text" / "opt out" / STOP already block. These replies are the same
     // revocation in ordinary SMS wording and previously left the lead qualified.
+    // CRM permission rows say "opted out" / "opted-out". Those never contain
+    // the infinitive "opt out" or the hyphenated noun "opt-out".
     private static bool SmsOrEmailRefused(string text)
     {
         if (Contains(
@@ -66,6 +68,8 @@ public static class Consent
                 "opt-out",
                 "opt out",
                 "optout",
+                "opted out",
+                "opted-out",
                 "unsubscribe",
                 "hard bounce",
                 "do not sms",
