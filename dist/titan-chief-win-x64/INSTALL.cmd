@@ -17,7 +17,8 @@ if not exist "%SRC%\Titan.ChiefOfStaff.exe" (
 
 mkdir "%APP%" 2>nul
 mkdir "%ROOT%" 2>nul
-xcopy /E /I /Y "%SRC%\*" "%APP%\"
+REM Do not end the destination in backslash-quote. xcopy.exe treats that as an escaped quote, so the files never copy and this PC is not enrolled.
+xcopy /E /I /Y "%SRC%\*" "%APP%"
 echo armed>"%ROOT%\kill.switch"
 type "%ROOT%\kill.switch"
 "%APP%\Titan.ChiefOfStaff.exe" install
