@@ -83,10 +83,11 @@ _DAY_IN_CORRESPONDENCE = re.compile(
     r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
     re.IGNORECASE,
 )
+# A bare "at 10" is a clock. "at 10,000" / "at 10 miles" are mileage, and "at 2.9" is a rate.
 _CLOCK_TIME_IN_CORRESPONDENCE = re.compile(
     r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|"
     r"\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|"
-    r"\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b",
+    r"\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b(?!,\d)(?!\.(?![0-5]\d\b)\d)(?!\s*miles?\b)",
     re.IGNORECASE,
 )
 _MERIDIEM = re.compile(r"(?:a\.?m\.?|p\.?m\.?)\b", re.IGNORECASE)
