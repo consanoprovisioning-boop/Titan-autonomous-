@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import socket
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -75,27 +76,53 @@ def sms_open(instant: datetime) -> bool:
     return 9 * 60 <= minutes < 19 * 60
 
 
-def appointment_set_allowed(correspondence: str | None) -> bool:
-    import re
+_DAY_IN_CORRESPONDENCE = re.compile(
+    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|"
+    r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|"
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
+    re.IGNORECASE,
+)
+_CLOCK_TIME_IN_CORRESPONDENCE = re.compile(
+    r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|"
+    r"\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|"
+    r"\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b",
+    re.IGNORECASE,
+)
+_MERIDIEM = re.compile(r"(?:a\.?m\.?|p\.?m\.?)\b", re.IGNORECASE)
 
+
+def _previous_word(text: str, index: int) -> str:
+    i = index - 1
+    while i >= 0 and text[i].isspace():
+        i -= 1
+    end = i
+    while i >= 0 and text[i].isalpha():
+        i -= 1
+    if end < 0:
+        return ""
+    return text[i + 1 : end + 1]
+
+
+def _is_look_at_vehicle_count(text: str, match: re.Match[str]) -> bool:
+    value = match.group(0)
+    if not value.casefold().startswith("at") or ":" in value:
+        return False
+    rest = text[match.end() :].lstrip()
+    if _MERIDIEM.match(rest):
+        return False
+    word = _previous_word(text, match.start()).casefold()
+    return word in {"look", "looks", "looked", "looking"}
+
+
+def _has_clock_time(text: str) -> bool:
+    return any(not _is_look_at_vehicle_count(text, match) for match in _CLOCK_TIME_IN_CORRESPONDENCE.finditer(text))
+
+
+def appointment_set_allowed(correspondence: str | None) -> bool:
     if correspondence is None or not correspondence.strip():
         return False
-    has_day = re.search(
-        r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
-        r"mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|"
-        r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|"
-        r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b",
-        correspondence,
-        re.IGNORECASE,
-    )
-    has_time = re.search(
-        r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|"
-        r"\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|"
-        r"\bat\s+(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\b",
-        correspondence,
-        re.IGNORECASE,
-    )
-    return has_day is not None and has_time is not None
+    return _DAY_IN_CORRESPONDENCE.search(correspondence) is not None and _has_clock_time(correspondence)
 
 
 def _worker_id(row: dict) -> str:
