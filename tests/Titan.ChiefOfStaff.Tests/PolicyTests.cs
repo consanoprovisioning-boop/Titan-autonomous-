@@ -134,12 +134,15 @@ public class PolicyTests
         Assert.Contains("asked off", Consent.BlockReason("Customer said I'm not in market") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: not in market right now") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("not in the market") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: leave me alone") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Please leave me alone.") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Null(Consent.BlockReason("Called yesterday. Interested in a Sentra."));
         Assert.Null(Consent.BlockReason("Please cancel my appointment"));
         Assert.Null(Consent.BlockReason("I'll come at the end of the month"));
         Assert.Null(Consent.BlockReason("Please remove me from Saturday's appointment"));
         Assert.Null(Consent.BlockReason("Works in marketing and asked about a Sentra."));
         Assert.Null(Consent.BlockReason("Customer opted for the Saturday visit."));
+        Assert.Null(Consent.BlockReason("Please leave the trade alone until I decide."));
 
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
         var cancelReply = new OrganizerRow(
@@ -186,6 +189,18 @@ public class PolicyTests
         Assert.Contains(
             "consent",
             WorkOrder.HoldReason(crmOptedOut, now) ?? "",
+            StringComparison.OrdinalIgnoreCase);
+        var askedOff = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: leave me alone");
+        Assert.Contains(
+            "asked off",
+            WorkOrder.HoldReason(askedOff, now) ?? "",
             StringComparison.OrdinalIgnoreCase);
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
