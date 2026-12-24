@@ -149,6 +149,29 @@ public class CheckInVerifyTests
     }
 
     [Fact]
+    public void Checkin_reuses_a_blank_tab_and_does_not_replace_a_real_page()
+    {
+        Assert.True(EleadsOpenGuard.IsBlankTab(null));
+        Assert.True(EleadsOpenGuard.IsBlankTab("   "));
+        Assert.True(EleadsOpenGuard.IsBlankTab("about:blank"));
+        Assert.True(EleadsOpenGuard.IsBlankTab("about:blank#blocked"));
+        Assert.True(EleadsOpenGuard.IsBlankTab("chrome://newtab/"));
+        Assert.True(EleadsOpenGuard.IsBlankTab("chrome://new-tab-page/"));
+        Assert.False(EleadsOpenGuard.IsBlankTab("https://mail.google.com/mail/u/0/#inbox"));
+        Assert.False(EleadsOpenGuard.IsBlankTab("https://www.eleadcrm.com/evo2/fresh/elead.aspx"));
+
+        Assert.Equal(0, EleadsOpenGuard.BlankTabToReuse(["about:blank"]));
+        Assert.Equal(1, EleadsOpenGuard.BlankTabToReuse([
+            "https://mail.google.com/mail/u/0/#drafts",
+            "chrome://newtab/"
+        ]));
+        Assert.Null(EleadsOpenGuard.BlankTabToReuse([
+            "https://mail.google.com/mail/u/0/#drafts",
+            "https://docs.google.com/document/d/unsaved"
+        ]));
+    }
+
+    [Fact]
     public void Login_url_opens_only_when_no_eleads_page_exists()
     {
         Assert.Equal(
