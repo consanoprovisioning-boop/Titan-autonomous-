@@ -188,8 +188,8 @@ Keep the existing switch. Add marketing verbs next to `tick` / `report` / `stop`
 | `market-draft` | Build today’s draft packages from cache. Write `drafts/` and queue rows `status=draft`. | No live publish. |
 | `market-queue` | List open drafts (id, VIN or offer id, platforms, created_at_et). | |
 | `market-approve <id>` | Mark `approved` after Glenn’s local action. | Refuse if kill tripped or rooftop forbidden. |
-| `market-publish <id>` | Call enabled publishers for an **approved** row. | Refuse unless `publishMode` allows it **and** the row is approved (or `scheduled-auto` is on **and** templates are marked approved). |
-| `market-tick` | Gather → draft → (if auto) publish due rows. One idempotent daily cycle. | The scheduled entry point. |
+| `market-publish <id>` | Call enabled publishers for an **approved** row. | Refuse unless `publishMode` allows it **and** the row is approved (or `scheduled-auto` is on **and** templates are marked approved). Manual publish after `market-approve` is Glenn at the keyboard and may run outside quiet hours. Auto-publish from `market-tick` may not. |
+| `market-tick` | Gather → draft → (if `scheduled-auto` **and** inside `postStartLocal`–`postEndLocal`) publish due rows. One idempotent cycle. | The scheduled entry point. Outside the posting window it still gathers/drafts and leaves due rows `scheduled`. |
 | `market-stop` | Release `marketing.lock`. Do **not** change `kill.switch`. Do **not** call Eleads `stop` (that currently writes heartbeat `AwaitingVerify` and would knock COS offline). | Marketing-only stop. |
 
 Linux / cloud: every `market-*` verb calls a `MarketingOpenGuard.RefuseCloudRun` modeled on `EleadsOpenGuard.RefuseCloudOpen`. Message: this cloud Linux host refuses to run Titan Marketing.
@@ -208,13 +208,13 @@ Add and copy the same way:
 
 Do **not** change `LAUNCH-COS-LIVE.cmd` behavior. Do **not** share Eleads CHECKIN with marketing.
 
-Windows Task Scheduler (Phase 3, or Phase 1 gather-only if Glenn wants unattended drafts):
+Windows Task Scheduler (Phase 3, or Phase 1 gather-only if Glenn wants unattended drafts). Put the **publish** tick **inside** the posting window (`quietHours.postStartLocal`–`postEndLocal`, default 09:00–19:00 ET). Do not schedule the only daily `market-tick` at 08:15 — that is before the window, so `scheduled-auto` would gather/draft and then refuse to publish.
 
 ```bat
-schtasks /Create /TN "TitanMarketingDaily" /SC DAILY /ST 08:15 /TR "\"%LOCALAPPDATA%\TitanChief\app\Titan.ChiefOfStaff.exe\" market-tick" /RL LIMITED
+schtasks /Create /TN "TitanMarketingDaily" /SC DAILY /ST 09:15 /TR "\"%LOCALAPPDATA%\TitanChief\app\Titan.ChiefOfStaff.exe\" market-tick" /RL LIMITED
 ```
 
-Time is America/New_York via `EasternClock` inside the exe, not the task’s timezone guess. The task only launches the exe.
+`EasternClock` (America/New_York) inside the exe is the authority for quiet hours, not the task’s timezone guess. The task only launches the exe. Gather and draft may run outside the window; live publish may not. If a tick runs before `postStartLocal`, due rows stay `scheduled` and the next in-window `market-tick` publishes them. An optional earlier gather-only task is allowed; it is not a substitute for the 09:15 (or later) publish tick.
 
 ### 4.4 Shared policy hooks (must call, not copy-paste a second rooftop list)
 
@@ -522,7 +522,7 @@ Do not store customer names. Do not store passwords. Price columns are **publish
 
 ```json
 {
-  "atEt": "2026-12-25T08:15:01-05:00",
+  "atEt": "2026-12-25T09:15:01-05:00",
   "verb": "market-tick",
   "hostId": "<from host.json>",
   "kill": "armed",
@@ -630,9 +630,10 @@ Rules:
 - Hashtags: small fixed lists per platform in the template files. No trending-hashtag scrapers.
 - Required disclaimer block (tune with dealership/compliance; this is the minimum the generator always appends when any price, APR, or VIP code is present):
 
-  > Price and offers exclude tax, tag, title, and fees. VIP04201980 is a $1,000 Valdosta Nissan dealer discount on eligible in-stock new Nissan vehicles where advertised; cannot be combined unless the published offer says so. See dealer for full details. Offer may end without notice. Subject to availability on VIN listed. Not available on TKO Autogroup rooftop 6220.
+  > Price and offers exclude tax, tag, title, and fees. VIP04201980 is a $1,000 Valdosta Nissan dealer discount on eligible in-stock new Nissan vehicles where advertised; cannot be combined unless the published offer says so. See dealer for full details. Offer may end without notice. Subject to availability on VIN listed.
 
 - `OfferGuard` fails closed if caption contains `/mo`, `APR`, `$`, or the VIP code **without** the disclaimer block (`Consent.PromisesForbiddenTerms` is the Eleads analog; marketing needs its own because ads legitimately contain `$` when disclaimed).
+- Every caption, disclaimer, URL, and hashtag must also fail `Policy.IsForbiddenRooftop` (and the `TKO-VNI-FINANCE` token). Do **not** put `6220`, `TKO Autogroup`, or `TKO-VNI-FINANCE` in public copy — the rooftop guard would block the draft, and customers should not see those identifiers. Internal `work_log` / JSONL may record `forbidden rooftop blocked` without echoing the public caption.
 - Never say the unit is sold. Never use rooftop 6220. Never mention TKO-VNI-FINANCE.
 
 Glenn’s business-card image is an **asset overlay / last carousel card**, not a substitute for the disclaimer text.
@@ -651,6 +652,8 @@ Default `publishMode: "draft-queue"`:
 
 - Requires `templatesApproved: true`.
 - Requires kill switch armed, this-PC identity, quiet hours (`EasternClock`, Sunday off by default, 09:00–19:00 ET to match the SMS window already in `Policy.SmsOpen` unless Glenn widens it for ads).
+- `market-tick` always gathers/drafts when kill is armed. It publishes **only** when `EasternClock.Now()` is inside `postStartLocal`–`postEndLocal` and it is not Sunday (unless `sundayPosts` is true). Outside that window, approved/auto rows stay `scheduled`; they are not `failed`.
+- Recommended Windows task: one daily `TitanMarketingDaily` at **09:15** local (inside the window). That one invocation gathers, drafts, and publishes due rows. Do not rely on an 08:15-only task for auto-post.
 - Publishes at most `maxPostsPerDayPerPlatform`.
 - Still skip removed/pending/cooldown VINs.
 - A publisher error marks the row `failed` and does not retry the same key blindly.
@@ -742,7 +745,7 @@ Done when: Glenn can approve one Facebook Page draft on the Windows PC and Titan
 - JSONL rollups: drafts vs publishes vs removed VINs (local file, not a cloud dashboard)
 - Optional Cursor worker skill `.cursor/skills/titan-marketing-host/SKILL.md` for queue review **on Windows only**, mirroring `windows-titan-cos-host`
 
-Done when: a weekday 08:15 local tick gathers, drafts, and (if the flag is on) publishes within quiet hours without any cloud agent.
+Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is on) publishes inside the posting window without any cloud agent. A tick before `postStartLocal` still gathers/drafts and leaves publish for the next in-window run.
 
 ---
 
