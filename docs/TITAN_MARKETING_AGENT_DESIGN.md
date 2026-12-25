@@ -184,7 +184,7 @@ Keep the existing switch. Add marketing verbs next to `tick` / `report` / `stop`
 | Verb | Exit 0 | Fail closed |
 | --- | --- | --- |
 | `market-status` | Print kill, hostId, machine, enabled sources, queue counts, `publishMode`. | Exit 3 if kill not armed (same as `status` today). |
-| `market-gather` | Run enabled source adapters. Upsert inventory/offers. Download new assets. Mark a VIN `removed` only after a **complete successful listing** for that source omitted it. | Exit 2 on Linux. Exit 3 kill/host. Exit 7 if any source URL or body matches `Policy.IsForbiddenRooftop` / `6220` / `TKO Autogroup` / `TKO-VNI-FINANCE`. Failed, skipped, robots-blocked, or partial gathers must not flip `in_stock` → `removed`. |
+| `market-gather` | Run enabled source adapters. Upsert every VIN/offer this tick actually HTTP-read. Download new assets. Mark a VIN `removed` only after a **complete successful listing** for that source omitted it (§8.0). | Exit 2 on Linux. Exit 3 kill/host. Exit 7 if any source URL or body matches `Policy.IsForbiddenRooftop` / `6220` / `TKO Autogroup` / `TKO-VNI-FINANCE`. Incomplete gathers still upsert observed rows; they must not flip unseen `in_stock` → `removed`. |
 | `market-draft` | Build today’s draft packages from cache. Write `drafts/` and queue rows `status=draft`. | No live publish. Does **not** supersede `approved` rows. If this tick’s facts make an `approved` caption stale, that approved row becomes `blocked` and a new `draft` is enqueued for Glenn to re-approve. |
 | `market-queue` | List open drafts (id, VIN or offer id, platforms, created_at_et). | |
 | `market-approve <id>` | Mark `approved` after Glenn’s local action. | Refuse if kill tripped or rooftop forbidden. |
@@ -567,7 +567,18 @@ Each adapter implements `ISourceAdapter`:
 Task<GatherResult> GatherAsync(MarketingConfig cfg, CancellationToken ct);
 ```
 
-`GatherResult` = vehicles, offers, asset URLs, `blocked` reasons. Adapters never publish.
+`GatherResult` = vehicles, offers, asset URLs, `blocked` reasons, and `listingComplete` (bool). Adapters never publish.
+
+### 8.0 Gather completeness (vehicles and offers)
+
+Two different writes. Do not collapse them.
+
+1. **Observe / upsert.** Every VIN or offer this tick actually HTTP-read and parsed is upserted now: price, `pending_sale`, headline, disclaimer, `last_seen_et`. A partial gather (page 1 of 5 OK, page 2 403) still upserts the records from page 1. Those records **were observed** this tick and may be used for draft/recheck/auto-publish.
+2. **Absence / removal.** Unseen rows stay as they were (`in_stock` / `active`, old `last_seen_et`). They were **not** observed this tick, so they cannot be auto-published. They become `removed` (vehicles) or `removed` (offers) only when `listingComplete` is true **and** the parsed listing omitted them.
+
+`listingComplete` is true only when every configured listing URL for that adapter returned 2xx **and** parsed (all inventory pages/JSON for a dealer; the OEM hub **and** each linked current-event page on the same-host allowlist that the adapter is configured to follow). Robots skip, timeout, 403, empty unparsed body, or a truncated later page → `listingComplete=false`. An empty but successfully parsed complete listing (zero vehicles) is complete and may remove.
+
+**Offer expiry is not scrape-only:** if `expires_et` is in the past, set `expired` from the clock even when the hub was not fetched. Do not mark `removed` (gone from the site) unless `listingComplete`. A completed fetch that did not parse is not complete. A failed hub fetch does not keep an offer `active` past `expires_et`.
 
 ### 8.1 Valdosta Nissan dealer (28206) — on by default
 
@@ -576,12 +587,13 @@ Task<GatherResult> GatherAsync(MarketingConfig cfg, CancellationToken ct);
 - Public Dealer.com-style inventory (the live pages use `{{#flags.hasSoldVehicles}}` / `Pending Sale` markers). Prefer JSON-LD `Vehicle` objects or the site’s inventory XHR if it is same-origin public JSON. Fall back to HTML parse of VDP cards.
 - Capture: VIN, stock, year, make, model, trim, condition, price if shown, photo URLs, VDP URL, pending-sale flag.
 - Skip pending-sale when `skipPendingSale` is true.
-- VIN present last gather and absent now → `status=removed` **only if this source’s listing completed successfully** (every inventory page/JSON for that adapter returned and parsed; not a 403, timeout, robots skip, or truncated page 2 of 5). A failed or partial gather leaves previous `in_stock` rows unchanged (`last_seen_et` stays the last successful observation). Never draft a VIN that was removed by a complete listing. Never caption “sold” (Eleads VOI rule: do not tell the public a vehicle sold; simply stop posting it). Same rule for OEM offers: do not mark `expired`/`removed` unless the offers hub fetch completed.
+- Follow §8.0: upsert observed VINs even on a partial gather; mark `removed` only when `listingComplete` omitted them. Never draft a VIN removed by a complete listing. Never caption “sold” (Eleads VOI rule: do not tell the public a vehicle sold; simply stop posting it).
 - Honor `robots.txt`. Single-threaded, `minDelayMs` between requests.
 
 ### 8.2 Nissan USA OEM — on by default
 
 - Offers hub: `https://www.nissanusa.com/sales-event.html` (and linked current-event pages on the same host).
+- Follow §8.0. `listingComplete` requires the hub **and** those linked same-host event pages to return and parse. Clock-expire from `expires_et`; site-`removed` only on a complete listing that omitted the offer.
 - Capture headline, published figures **only as they appear**, expiration if shown, and the **full disclaimer / footnote** text. If the footnote cannot be captured, drop the offer — do not post a cash/APR figure without it.
 - Download official promo stills when they are on `nissanusa.com` (or a Nissan CDN host added to the adapter allowlist). Do not hotlink at publish time; cache locally.
 - Regional variance: store `source_url` and never rewrite a national offer as “available at Valdosta Nissan” unless the dealer site also shows it.
