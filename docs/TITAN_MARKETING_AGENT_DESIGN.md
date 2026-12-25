@@ -184,7 +184,7 @@ Keep the existing switch. Add marketing verbs next to `tick` / `report` / `stop`
 | Verb | Exit 0 | Fail closed |
 | --- | --- | --- |
 | `market-status` | Print kill, hostId, machine, enabled sources, queue counts, `publishMode`. | Exit 3 if kill not armed (same as `status` today). |
-| `market-gather` | Run enabled source adapters. Upsert inventory/offers. Download new assets. Mark VINs missing from this gather as `removed`. | Exit 2 on Linux. Exit 3 kill/host. Exit 7 if any source URL or body matches `Policy.IsForbiddenRooftop` / `6220` / `TKO Autogroup` / `TKO-VNI-FINANCE`. |
+| `market-gather` | Run enabled source adapters. Upsert inventory/offers. Download new assets. Mark a VIN `removed` only after a **complete successful listing** for that source omitted it. | Exit 2 on Linux. Exit 3 kill/host. Exit 7 if any source URL or body matches `Policy.IsForbiddenRooftop` / `6220` / `TKO Autogroup` / `TKO-VNI-FINANCE`. Failed, skipped, robots-blocked, or partial gathers must not flip `in_stock` → `removed`. |
 | `market-draft` | Build today’s draft packages from cache. Write `drafts/` and queue rows `status=draft`. | No live publish. Does **not** supersede `approved` rows. If this tick’s facts make an `approved` caption stale, that approved row becomes `blocked` and a new `draft` is enqueued for Glenn to re-approve. |
 | `market-queue` | List open drafts (id, VIN or offer id, platforms, created_at_et). | |
 | `market-approve <id>` | Mark `approved` after Glenn’s local action. | Refuse if kill tripped or rooftop forbidden. |
@@ -528,7 +528,7 @@ Before auto-publish of any `scheduled` row (including deferred), the in-window t
 - Caption still fails `Policy.IsForbiddenRooftop` and still includes the disclaimer when required
 - No newer open `draft` / `scheduled` row for the same pair; `approved` rows are never auto-published in `scheduled-auto` (that mode uses `scheduled` rows only)
 
-Fail any of those → mark `blocked` (or `superseded` if a newer `draft`/`scheduled` won), do not call a publisher. If this tick did not observe the source, leave the row `scheduled` and skip publish (do not treat yesterday’s `in_stock` as current).
+Fail any of those → mark `blocked` (or `superseded` if a newer `draft`/`scheduled` won), do not call a publisher. If this tick did not observe the source, leave the row `scheduled` and skip publish (do not treat yesterday’s `in_stock` as current). A VIN or offer marked `removed` / `expired` from an incomplete gather is invalid state — do not write that transition, and do not use it to block or un-approve a row.
 
 Refuse to insert a VIN or URL whose text matches `Policy.IsForbiddenRooftop` or `TKO-VNI-FINANCE`.
 
@@ -576,7 +576,7 @@ Task<GatherResult> GatherAsync(MarketingConfig cfg, CancellationToken ct);
 - Public Dealer.com-style inventory (the live pages use `{{#flags.hasSoldVehicles}}` / `Pending Sale` markers). Prefer JSON-LD `Vehicle` objects or the site’s inventory XHR if it is same-origin public JSON. Fall back to HTML parse of VDP cards.
 - Capture: VIN, stock, year, make, model, trim, condition, price if shown, photo URLs, VDP URL, pending-sale flag.
 - Skip pending-sale when `skipPendingSale` is true.
-- VIN present last gather and absent now → `status=removed`. Never draft a removed VIN. Never caption “sold” (Eleads VOI rule: do not tell the public a vehicle sold; simply stop posting it).
+- VIN present last gather and absent now → `status=removed` **only if this source’s listing completed successfully** (every inventory page/JSON for that adapter returned and parsed; not a 403, timeout, robots skip, or truncated page 2 of 5). A failed or partial gather leaves previous `in_stock` rows unchanged (`last_seen_et` stays the last successful observation). Never draft a VIN that was removed by a complete listing. Never caption “sold” (Eleads VOI rule: do not tell the public a vehicle sold; simply stop posting it). Same rule for OEM offers: do not mark `expired`/`removed` unless the offers hub fetch completed.
 - Honor `robots.txt`. Single-threaded, `minDelayMs` between requests.
 
 ### 8.2 Nissan USA OEM — on by default
@@ -774,7 +774,7 @@ Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is o
 | --- | --- |
 | Coupled to Eleads Chrome and knocking COS offline | Separate lock, separate Chrome, `market-stop` ≠ Eleads `stop`. Tests. |
 | Advertising law / FTC / OEM trademark | Published facts + disclaimers only. No invented savings. VIP code only where configured. Not legal advice; dealership/compliance still owns the words. |
-| Dealer.com / OEM HTML changes | Adapters isolated. Gather failure logs `blocked`. Last good snapshot is for cooldown/removed detection only. Auto-publish requires this tick to have observed the VIN/offer (v0.4.0: no stale website facts). |
+| Dealer.com / OEM HTML changes | Adapters isolated. Gather failure logs `blocked` and does **not** mark VINs `removed`. Last good snapshot is for cooldown only. Auto-publish requires this tick to have observed the VIN/offer (v0.4.0: no stale website facts). |
 | Anti-bot blocks | Stop source for the day. No stealth. |
 | Meta / X / TikTok ToS and Marketplace bans | Official APIs. Marketplace off. No credential sharing. |
 | Token theft | DPAPI current-user, machine-bound host identity, do not copy TitanChief. |
