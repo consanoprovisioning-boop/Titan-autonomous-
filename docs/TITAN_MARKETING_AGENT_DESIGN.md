@@ -573,12 +573,12 @@ Task<GatherResult> GatherAsync(MarketingConfig cfg, CancellationToken ct);
 
 Two different writes. Do not collapse them.
 
-1. **Observe / upsert.** Every VIN or offer this tick actually HTTP-read and parsed is upserted now: price, `pending_sale`, headline, disclaimer, `last_seen_et`. A partial gather (page 1 of 5 OK, page 2 403) still upserts the records from page 1. Those records **were observed** this tick and may be used for draft/recheck/auto-publish.
+1. **Observe / upsert.** Every VIN or offer this tick actually HTTP-read and parsed is upserted now: price, `pending_sale`, headline, disclaimer, `last_seen_et`. A partial gather (page 1 of 5 OK, page 2 403) still upserts the records from page 1. Those records **were observed** this tick. Observed **in-stock** vehicles and **active** (not clock-expired) offers may be used for draft/recheck/auto-publish.
 2. **Absence / removal.** Unseen rows stay as they were (`in_stock` / `active`, old `last_seen_et`). They were **not** observed this tick, so they cannot be auto-published. They become `removed` (vehicles) or `removed` (offers) only when `listingComplete` is true **and** the parsed listing omitted them.
 
 `listingComplete` is true only when every configured listing URL for that adapter returned 2xx **and** parsed (all inventory pages/JSON for a dealer; the OEM hub **and** each linked current-event page on the same-host allowlist that the adapter is configured to follow). Robots skip, timeout, 403, empty unparsed body, or a truncated later page → `listingComplete=false`. An empty but successfully parsed complete listing (zero vehicles) is complete and may remove.
 
-**Offer expiry is not scrape-only:** if `expires_et` is in the past, set `expired` from the clock even when the hub was not fetched. Do not mark `removed` (gone from the site) unless `listingComplete`. A completed fetch that did not parse is not complete. A failed hub fetch does not keep an offer `active` past `expires_et`.
+**Offer expiry is not scrape-only, and it wins over observation.** After every upsert, if `expires_et` is in the past, status is `expired` even if the site still lists the offer. Observation may refresh headline/disclaimer/`last_seen_et`; it must not restore `active`. Do not draft or publish an `expired` offer. Do not mark `removed` (gone from the site) unless `listingComplete`. A completed fetch that did not parse is not complete. A failed hub fetch does not keep an offer `active` past `expires_et`.
 
 ### 8.1 Valdosta Nissan dealer (28206) — on by default
 
