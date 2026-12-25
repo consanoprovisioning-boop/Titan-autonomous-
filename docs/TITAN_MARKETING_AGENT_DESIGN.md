@@ -185,7 +185,7 @@ Keep the existing switch. Add marketing verbs next to `tick` / `report` / `stop`
 | --- | --- | --- |
 | `market-status` | Print kill, hostId, machine, enabled sources, queue counts, `publishMode`. | Exit 3 if kill not armed (same as `status` today). |
 | `market-gather` | Run enabled source adapters. Upsert inventory/offers. Download new assets. Mark VINs missing from this gather as `removed`. | Exit 2 on Linux. Exit 3 kill/host. Exit 7 if any source URL or body matches `Policy.IsForbiddenRooftop` / `6220` / `TKO Autogroup` / `TKO-VNI-FINANCE`. |
-| `market-draft` | Build today’s draft packages from cache. Write `drafts/` and queue rows `status=draft`. | No live publish. |
+| `market-draft` | Build today’s draft packages from cache. Write `drafts/` and queue rows `status=draft`. | No live publish. Does **not** supersede `approved` rows. If this tick’s facts make an `approved` caption stale, that approved row becomes `blocked` and a new `draft` is enqueued for Glenn to re-approve. |
 | `market-queue` | List open drafts (id, VIN or offer id, platforms, created_at_et). | |
 | `market-approve <id>` | Mark `approved` after Glenn’s local action. | Refuse if kill tripped or rooftop forbidden. |
 | `market-publish <id>` | Call enabled publishers for an **approved** row. | Refuse unless `publishMode` allows it **and** the row is approved (or `scheduled-auto` is on **and** templates are marked approved). Manual publish after `market-approve` is Glenn at the keyboard and may run outside quiet hours. Auto-publish from `market-tick` may not. |
@@ -483,6 +483,8 @@ CREATE TABLE IF NOT EXISTS queue (
   rooftop TEXT NOT NULL,
   platforms TEXT NOT NULL,
   caption TEXT NOT NULL,
+  caption_hash TEXT NOT NULL,
+  quoted_price_cents INTEGER,
   disclaimer TEXT NOT NULL,
   asset_sha256s TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('draft','approved','rejected','scheduled','published','failed','blocked','superseded')),
@@ -510,20 +512,23 @@ CREATE TABLE IF NOT EXISTS vin_cooldowns (
 );
 ```
 
-`idempotency_key` = `yyyy-MM-dd|vin-or-offer|platform|caption-hash`. A second `market-tick` the same day does not enqueue a duplicate.
+`idempotency_key` = `yyyy-MM-dd|vin-or-offer|platform|caption-hash`. Store `caption_hash` and `quoted_price_cents` (nullable) on the queue row. A second `market-tick` the same day does not enqueue a duplicate.
 
-Open-queue uniqueness is stronger than that key: at most **one** open row (`draft`, `approved`, or `scheduled`) per `(vin-or-offer, platform)`. A later draft for the same pair marks older open rows `superseded` and does not publish them. `published` / `failed` / `blocked` / `rejected` / `superseded` rows stay history.
+Open-queue uniqueness: at most **one** open `draft` or `scheduled` row per `(vin-or-offer, platform)`. A later automatic draft may mark older `draft` / `scheduled` rows `superseded`. It must **not** mark `approved` rows `superseded`. `approved` is Glenn’s lock: only `market-publish`, `market-approve` reversal (`rejected`), kill/rooftop block, or a **facts-changed block** (below) may leave that state. `published` / `failed` / `blocked` / `rejected` / `superseded` rows stay history.
 
-Before auto-publish of any `scheduled` (or same-day deferred) row, the in-window tick **rechecks against the cache from this tick’s gather**:
+If this tick’s gather shows an `approved` caption is no longer valid, set that row `blocked` with reason `facts-changed` and enqueue a **new** `draft` for re-approval. Do not auto-publish the replacement.
 
+Before auto-publish of any `scheduled` row (including deferred), the in-window tick **rechecks against records this tick actually observed**. `last_seen_et` is updated only when this gather HTTP-read the VIN or offer. A failed, skipped, robots-blocked, or disabled source does **not** count as observed. Then all of these must hold:
+
+- This tick observed the VIN and/or offer (same cycle; not merely `last_seen_et` younger than 36 hours)
 - VIN still `in_stock`, not `pending_sale` / `removed`
 - Offer still `active` and not past `expires_et`
-- Caption facts not older than 36 hours (`last_seen_et`)
-- Current website price (if present) still matches the caption’s quoted figure
+- Regenerated caption (headline, figures, disclaimer, footnotes) hashes to the same `caption_hash` as the queued row. An updated but still-active offer with a new APR, cash amount, or footnote fails this check
+- If the queued row’s `quoted_price_cents` is not null, the current website `price_cents` must be present **and** equal. A vanished price fails; do not skip the comparison
 - Caption still fails `Policy.IsForbiddenRooftop` and still includes the disclaimer when required
-- No newer open row for the same `(vin-or-offer, platform)`
+- No newer open `draft` / `scheduled` row for the same pair; `approved` rows are never auto-published in `scheduled-auto` (that mode uses `scheduled` rows only)
 
-Fail any of those → mark `blocked` (or `superseded` if a newer row won), do not call a publisher. Never publish a row whose facts were gathered on a previous calendar day without this recheck.
+Fail any of those → mark `blocked` (or `superseded` if a newer `draft`/`scheduled` won), do not call a publisher. If this tick did not observe the source, leave the row `scheduled` and skip publish (do not treat yesterday’s `in_stock` as current).
 
 Refuse to insert a VIN or URL whose text matches `Policy.IsForbiddenRooftop` or `TKO-VNI-FINANCE`.
 
@@ -637,7 +642,7 @@ Placeholder set: `{Year} {Make} {Model} {Trim} {Stock} {VinLast8} {VdpUrl} {Phon
 
 Rules:
 
-- Quote website price only if `price_cents` is not null. Never invent a payment or APR. If an OEM offer includes a payment, reproduce the **entire** published disclaimer or drop the payment.
+- Quote website price only if `price_cents` is not null. Never invent a payment or APR. If an OEM offer includes a payment, reproduce the **entire** published disclaimer or drop the payment. If a queued caption quotes a price and a later gather has no price, that caption is invalid until rebuilt without the figure.
 - `VIP04201980` / $1,000 dealer discount: insert only when `dealerDiscountAppliesTo` matches this vehicle (default: new Nissan on 28206). Always followed by the required published-offer disclaimer line (see below). Do not stack it on Mitsubishi unless Glenn changes config.
 - Identity: Glenn Bordine, Valdosta Nissan, 229.234.6781, 3715 Inner Perimeter Rd. Mitsubishi posts (when enabled) use 3685 Inner Perimeter Rd and say Valdosta Mitsubishi.
 - Hashtags: small fixed lists per platform in the template files. No trending-hashtag scrapers.
@@ -667,7 +672,7 @@ Default `publishMode: "draft-queue"`:
 - Requires kill switch armed, this-PC identity, quiet hours (`EasternClock`, Sunday off by default, 09:00–19:00 ET to match the SMS window already in `Policy.SmsOpen` unless Glenn widens it for ads).
 - `market-tick` always gathers/drafts when kill is armed. It auto-publishes **only** when all of these hold: `scheduled-auto` is on, `templatesApproved` is true, `EasternClock.Now()` is inside `postStartLocal`–`postEndLocal`, and it is **not Sunday** unless `sundayPosts` is true. A 09:15 Sunday tick is inside the clock window and must still skip auto-publish. Closed windows leave due rows `scheduled`; they are not `failed`.
 - Recommended Windows task: one daily `TitanMarketingDaily` at **09:15** local. That invocation gathers, drafts, and auto-publishes only on eligible weekdays (and Saturday) inside the window. Do not rely on an 08:15-only task for auto-post. Do not treat Task Scheduler `/SC DAILY` as the Sunday gate — the exe is the gate.
-- Before publishing a deferred `scheduled` row, run the §7.1 recheck (fresh gather, no superseded twin, VIN still in stock, offer still active, price unchanged, facts < 36h). Stale rows become `blocked` / `superseded`, not posted.
+- Before publishing a deferred `scheduled` row, run the full §7.1 recheck. This tick must have **observed** the VIN/offer. Caption hash (offer headline/figures/disclaimer) must still match. A quoted price must still be present and equal — a vanished price fails. `approved` rows are never superseded by `market-draft`; stale approvals become `blocked` and a new `draft` waits for Glenn. Stale or unobserved rows are `blocked` / left `scheduled`, not posted.
 - Publishes at most `maxPostsPerDayPerPlatform`.
 - Still skip removed/pending/cooldown VINs.
 - A publisher error marks the row `failed` and does not retry the same key blindly.
@@ -759,7 +764,7 @@ Done when: Glenn can approve one Facebook Page draft on the Windows PC and Titan
 - JSONL rollups: drafts vs publishes vs removed VINs (local file, not a cloud dashboard)
 - Optional Cursor worker skill `.cursor/skills/titan-marketing-host/SKILL.md` for queue review **on Windows only**, mirroring `windows-titan-cos-host`
 
-Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is on) publishes inside the posting window without any cloud agent. A tick before `postStartLocal` or on Sunday (`sundayPosts` false) still gathers/drafts and does not auto-publish. Deferred rows publish only after the §7.1 freshness recheck.
+Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is on) publishes inside the posting window without any cloud agent. A tick before `postStartLocal` or on Sunday (`sundayPosts` false) still gathers/drafts and does not auto-publish. Deferred rows publish only after the §7.1 recheck, which requires this tick to have observed the VIN/offer.
 
 ---
 
@@ -769,7 +774,7 @@ Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is o
 | --- | --- |
 | Coupled to Eleads Chrome and knocking COS offline | Separate lock, separate Chrome, `market-stop` ≠ Eleads `stop`. Tests. |
 | Advertising law / FTC / OEM trademark | Published facts + disclaimers only. No invented savings. VIP code only where configured. Not legal advice; dealership/compliance still owns the words. |
-| Dealer.com / OEM HTML changes | Adapters isolated; gather failure logs `blocked` and still uses last good in-stock snapshot **only for cooldown/removed detection**, never as a caption source if stale past 36h (v0.4.0: no stale website facts). |
+| Dealer.com / OEM HTML changes | Adapters isolated. Gather failure logs `blocked`. Last good snapshot is for cooldown/removed detection only. Auto-publish requires this tick to have observed the VIN/offer (v0.4.0: no stale website facts). |
 | Anti-bot blocks | Stop source for the day. No stealth. |
 | Meta / X / TikTok ToS and Marketplace bans | Official APIs. Marketplace off. No credential sharing. |
 | Token theft | DPAPI current-user, machine-bound host identity, do not copy TitanChief. |
