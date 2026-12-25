@@ -189,7 +189,7 @@ Keep the existing switch. Add marketing verbs next to `tick` / `report` / `stop`
 | `market-queue` | List open drafts (id, VIN or offer id, platforms, created_at_et). | |
 | `market-approve <id>` | Mark `approved` after Glenn’s local action. | Refuse if kill tripped or rooftop forbidden. |
 | `market-publish <id>` | Call enabled publishers for an **approved** row. | Refuse unless `publishMode` allows it **and** the row is approved (or `scheduled-auto` is on **and** templates are marked approved). Manual publish after `market-approve` is Glenn at the keyboard and may run outside quiet hours. Auto-publish from `market-tick` may not. |
-| `market-tick` | Gather → draft → (if `scheduled-auto` **and** inside `postStartLocal`–`postEndLocal`) publish due rows. One idempotent cycle. | The scheduled entry point. Outside the posting window it still gathers/drafts and leaves due rows `scheduled`. |
+| `market-tick` | Gather → draft → maybe auto-publish. One idempotent cycle. | Auto-publish only when `scheduled-auto` is on, `EasternClock` is inside `postStartLocal`–`postEndLocal`, **and** it is not Sunday unless `sundayPosts` is true. Sunday and other closed windows still gather/draft; due rows stay `scheduled`. |
 | `market-stop` | Release `marketing.lock`. Do **not** change `kill.switch`. Do **not** call Eleads `stop` (that currently writes heartbeat `AwaitingVerify` and would knock COS offline). | Marketing-only stop. |
 
 Linux / cloud: every `market-*` verb calls a `MarketingOpenGuard.RefuseCloudRun` modeled on `EleadsOpenGuard.RefuseCloudOpen`. Message: this cloud Linux host refuses to run Titan Marketing.
@@ -214,7 +214,7 @@ Windows Task Scheduler (Phase 3, or Phase 1 gather-only if Glenn wants unattende
 schtasks /Create /TN "TitanMarketingDaily" /SC DAILY /ST 09:15 /TR "\"%LOCALAPPDATA%\TitanChief\app\Titan.ChiefOfStaff.exe\" market-tick" /RL LIMITED
 ```
 
-`EasternClock` (America/New_York) inside the exe is the authority for quiet hours, not the task’s timezone guess. The task only launches the exe. Gather and draft may run outside the window; live publish may not. If a tick runs before `postStartLocal`, due rows stay `scheduled` and the next in-window `market-tick` publishes them. An optional earlier gather-only task is allowed; it is not a substitute for the 09:15 (or later) publish tick.
+`EasternClock` (America/New_York) inside the exe is the authority for quiet hours **and Sunday**, not the task’s timezone guess. `/SC DAILY` still fires on Sunday; the exe must not auto-publish that day unless `sundayPosts` is true. Gather and draft may run outside the window; live auto-publish may not. If a tick runs before `postStartLocal` or on a closed Sunday, due rows stay `scheduled`. The next **eligible** in-window `market-tick` may publish them only after the stale-row recheck in §7.1. An optional earlier gather-only task is allowed; it is not a substitute for the 09:15 (or later) weekday publish tick.
 
 ### 4.4 Shared policy hooks (must call, not copy-paste a second rooftop list)
 
@@ -485,7 +485,7 @@ CREATE TABLE IF NOT EXISTS queue (
   caption TEXT NOT NULL,
   disclaimer TEXT NOT NULL,
   asset_sha256s TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('draft','approved','rejected','scheduled','published','failed','blocked')),
+  status TEXT NOT NULL CHECK (status IN ('draft','approved','rejected','scheduled','published','failed','blocked','superseded')),
   blocked_reason TEXT,
   approved_et TEXT,
   published_et TEXT,
@@ -511,6 +511,19 @@ CREATE TABLE IF NOT EXISTS vin_cooldowns (
 ```
 
 `idempotency_key` = `yyyy-MM-dd|vin-or-offer|platform|caption-hash`. A second `market-tick` the same day does not enqueue a duplicate.
+
+Open-queue uniqueness is stronger than that key: at most **one** open row (`draft`, `approved`, or `scheduled`) per `(vin-or-offer, platform)`. A later draft for the same pair marks older open rows `superseded` and does not publish them. `published` / `failed` / `blocked` / `rejected` / `superseded` rows stay history.
+
+Before auto-publish of any `scheduled` (or same-day deferred) row, the in-window tick **rechecks against the cache from this tick’s gather**:
+
+- VIN still `in_stock`, not `pending_sale` / `removed`
+- Offer still `active` and not past `expires_et`
+- Caption facts not older than 36 hours (`last_seen_et`)
+- Current website price (if present) still matches the caption’s quoted figure
+- Caption still fails `Policy.IsForbiddenRooftop` and still includes the disclaimer when required
+- No newer open row for the same `(vin-or-offer, platform)`
+
+Fail any of those → mark `blocked` (or `superseded` if a newer row won), do not call a publisher. Never publish a row whose facts were gathered on a previous calendar day without this recheck.
 
 Refuse to insert a VIN or URL whose text matches `Policy.IsForbiddenRooftop` or `TKO-VNI-FINANCE`.
 
@@ -652,8 +665,9 @@ Default `publishMode: "draft-queue"`:
 
 - Requires `templatesApproved: true`.
 - Requires kill switch armed, this-PC identity, quiet hours (`EasternClock`, Sunday off by default, 09:00–19:00 ET to match the SMS window already in `Policy.SmsOpen` unless Glenn widens it for ads).
-- `market-tick` always gathers/drafts when kill is armed. It publishes **only** when `EasternClock.Now()` is inside `postStartLocal`–`postEndLocal` and it is not Sunday (unless `sundayPosts` is true). Outside that window, approved/auto rows stay `scheduled`; they are not `failed`.
-- Recommended Windows task: one daily `TitanMarketingDaily` at **09:15** local (inside the window). That one invocation gathers, drafts, and publishes due rows. Do not rely on an 08:15-only task for auto-post.
+- `market-tick` always gathers/drafts when kill is armed. It auto-publishes **only** when all of these hold: `scheduled-auto` is on, `templatesApproved` is true, `EasternClock.Now()` is inside `postStartLocal`–`postEndLocal`, and it is **not Sunday** unless `sundayPosts` is true. A 09:15 Sunday tick is inside the clock window and must still skip auto-publish. Closed windows leave due rows `scheduled`; they are not `failed`.
+- Recommended Windows task: one daily `TitanMarketingDaily` at **09:15** local. That invocation gathers, drafts, and auto-publishes only on eligible weekdays (and Saturday) inside the window. Do not rely on an 08:15-only task for auto-post. Do not treat Task Scheduler `/SC DAILY` as the Sunday gate — the exe is the gate.
+- Before publishing a deferred `scheduled` row, run the §7.1 recheck (fresh gather, no superseded twin, VIN still in stock, offer still active, price unchanged, facts < 36h). Stale rows become `blocked` / `superseded`, not posted.
 - Publishes at most `maxPostsPerDayPerPlatform`.
 - Still skip removed/pending/cooldown VINs.
 - A publisher error marks the row `failed` and does not retry the same key blindly.
@@ -745,7 +759,7 @@ Done when: Glenn can approve one Facebook Page draft on the Windows PC and Titan
 - JSONL rollups: drafts vs publishes vs removed VINs (local file, not a cloud dashboard)
 - Optional Cursor worker skill `.cursor/skills/titan-marketing-host/SKILL.md` for queue review **on Windows only**, mirroring `windows-titan-cos-host`
 
-Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is on) publishes inside the posting window without any cloud agent. A tick before `postStartLocal` still gathers/drafts and leaves publish for the next in-window run.
+Done when: a weekday **09:15** local tick gathers, drafts, and (if the flag is on) publishes inside the posting window without any cloud agent. A tick before `postStartLocal` or on Sunday (`sundayPosts` false) still gathers/drafts and does not auto-publish. Deferred rows publish only after the §7.1 freshness recheck.
 
 ---
 
