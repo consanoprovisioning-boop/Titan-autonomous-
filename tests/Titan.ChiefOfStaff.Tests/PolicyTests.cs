@@ -128,6 +128,9 @@ public class PolicyTests
         Assert.Contains("consent", Consent.BlockReason("optout") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Email opted out") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Customer opted-out of SMS") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please opt me out") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Inbound SMS: opt me out of texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Customer is opting out of SMS") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Please don't contact me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Don\u2019t contact me again") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Funding", Consent.BlockReason("unable to obtain funding") ?? "");
@@ -142,6 +145,7 @@ public class PolicyTests
         Assert.Null(Consent.BlockReason("Please remove me from Saturday's appointment"));
         Assert.Null(Consent.BlockReason("Works in marketing and asked about a Sentra."));
         Assert.Null(Consent.BlockReason("Customer opted for the Saturday visit."));
+        Assert.Null(Consent.BlockReason("Please opt me into the Saturday visit."));
         Assert.Null(Consent.BlockReason("Please leave the trade alone until I decide."));
 
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
@@ -189,6 +193,18 @@ public class PolicyTests
         Assert.Contains(
             "consent",
             WorkOrder.HoldReason(crmOptedOut, now) ?? "",
+            StringComparison.OrdinalIgnoreCase);
+        var optMeOut = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: Please opt me out");
+        Assert.Contains(
+            "consent",
+            WorkOrder.HoldReason(optMeOut, now) ?? "",
             StringComparison.OrdinalIgnoreCase);
         var askedOff = new OrganizerRow(
             "Pat",
