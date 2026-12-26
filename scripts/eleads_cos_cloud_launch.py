@@ -169,18 +169,10 @@ def _has_windows_drive(blob: str) -> bool:
     return re.search(r"(?:^|[\s\"'])[a-z]:[\\/]", blob) is not None
 
 
-def _posix_root(blob: str, root: str) -> bool:
-    start = 0
-    while True:
-        found = blob.find(root, start)
-        if found < 0:
-            return False
-        after = found + len(root)
-        boundary = after >= len(blob) or blob[after] in "/ \t"
-        before = found == 0 or blob[found - 1].isspace()
-        if boundary and before:
-            return True
-        start = found + 1
+def _has_posix_abs_path(blob: str) -> bool:
+    # Any absolute POSIX path is a non-Windows host. Drive paths such as
+    # C:/Users stay Windows because the slash is not at a token boundary.
+    return re.search(r"(?:^|[\s\"'])/(?!/)[^\s\"']*", blob) is not None
 
 
 def worker_looks_like_linux_cloud(row: dict) -> bool:
@@ -189,16 +181,11 @@ def worker_looks_like_linux_cloud(row: dict) -> bool:
     A POSIX path with no Windows drive letter is not an enrolled Windows PC.
     """
     blob = _worker_host_blob(row)
-    if any(marker in blob for marker in ("/home/", "/workspace", "/usr/", "linux", "ubuntu")):
-        return True
     if _has_windows_drive(blob):
         return False
-    if any(marker in blob for marker in ("darwin", "macos")):
+    if _has_posix_abs_path(blob):
         return True
-    return any(
-        _posix_root(blob, root)
-        for root in ("/agent", "/users", "/root", "/private", "/opt", "/var", "/tmp", "/home", "/usr", "/workspace")
-    )
+    return any(marker in blob for marker in ("linux", "ubuntu", "darwin", "macos"))
 
 
 def is_enrolled_windows_worker(row: dict | None) -> bool:
