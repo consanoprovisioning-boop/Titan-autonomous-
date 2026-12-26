@@ -548,6 +548,24 @@ class LaunchGuardTests(unittest.TestCase):
                 "displayName": "build-box",
                 "directory": "/opt/cursor",
             },
+            {
+                "workerId": "mnt-1",
+                "displayName": "build-box",
+                "directory": "/mnt/repos/Titan",
+                "hostname": "build-1",
+            },
+            {
+                "workerId": "srv-1",
+                "displayName": "lab",
+                "directory": "/srv/titan",
+                "hostname": "lab",
+            },
+            {
+                "workerId": "data-1",
+                "displayName": "data",
+                "workspacePath": "/data/work",
+                "hostname": "node",
+            },
         ]
         for row in posix_rows:
             self.assertFalse(launch.is_enrolled_windows_worker(row))
@@ -563,6 +581,12 @@ class LaunchGuardTests(unittest.TestCase):
             "directory": "C:/Users/Glenn/AppData/Local/TitanChief/app",
         }
         self.assertTrue(launch.is_enrolled_windows_worker(windows))
+        windows_linux_folder = {
+            "workerId": "laptop-worker-2",
+            "machineDisplayName": "GLENN-LAPTOP",
+            "directory": r"C:\Users\Glenn\linux-backup",
+        }
+        self.assertTrue(launch.is_enrolled_windows_worker(windows_linux_folder))
         mixed = launch.build_state(
             {"workers": [posix_rows[0], windows]},
             {
