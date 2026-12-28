@@ -57,7 +57,7 @@ Expected: a line that is `armed`.
 certutil -hashfile "%LOCALAPPDATA%\TitanChief\app\Titan.ChiefOfStaff.exe" SHA256
 ```
 
-Expected launch exe SHA-256: `e15ff954c67445c35b9ca89ce5b1e11cd54dab81cfe5f76759f28af03d17726d`
+Expected launch exe SHA-256: `b139e3f6303f21eb942ee4fc0695882f730b8a75d0448847e4bb37dc8488abdd`
 
 That value is the first line of `dist/titan-chief-win-x64/SHA256SUMS.txt` after a fresh publish. Do not compare the launch exe to the archived incomplete-drop hash.
 
