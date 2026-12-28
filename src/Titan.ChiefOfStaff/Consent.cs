@@ -25,9 +25,10 @@ public static class Consent
             return "Do-not-call. Phone is closed. Email/SMS still require their own permission.";
         }
 
-        // "leave me alone" is the same asked-off request as "do not contact".
-        // The spelled-out phrases never match that ordinary SMS wording.
-        if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact", "leave me alone")
+        // "leave me alone" and "never contact me" are the same asked-off
+        // request as "do not contact". The spelled-out phrases never match
+        // that ordinary SMS wording.
+        if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact", "leave me alone", "never contact me")
             || ContactRefused(text)
             || System.Text.RegularExpressions.Regex.IsMatch(
                 text,
