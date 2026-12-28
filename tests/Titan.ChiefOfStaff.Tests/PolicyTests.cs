@@ -142,7 +142,13 @@ public class PolicyTests
         Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: never contact me again") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Please never contact me.") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Customer said never contact me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: not interested") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Customer said I'm not interested") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("no longer interested") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Customer lost interest") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Null(Consent.BlockReason("Called yesterday. Interested in a Sentra."));
+        Assert.Null(Consent.BlockReason("Customer is interested in a Titan."));
+        Assert.Null(Consent.BlockReason("not interested in the red one, looking at blue"));
         Assert.Null(Consent.BlockReason("Please cancel my appointment"));
         Assert.Null(Consent.BlockReason("I'll come at the end of the month"));
         Assert.Null(Consent.BlockReason("Please remove me from Saturday's appointment"));
@@ -234,6 +240,18 @@ public class PolicyTests
         Assert.Contains(
             "asked off",
             WorkOrder.HoldReason(neverContact, now) ?? "",
+            StringComparison.OrdinalIgnoreCase);
+        var notInterested = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: not interested");
+        Assert.Contains(
+            "asked off",
+            WorkOrder.HoldReason(notInterested, now) ?? "",
             StringComparison.OrdinalIgnoreCase);
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
