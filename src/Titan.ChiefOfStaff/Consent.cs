@@ -30,6 +30,7 @@ public static class Consent
         // that ordinary SMS wording.
         if (Contains(text, "bought elsewhere", "not in the market", "no further contact", "do not contact", "leave me alone", "never contact me")
             || ContactRefused(text)
+            || InterestRefused(text)
             || System.Text.RegularExpressions.Regex.IsMatch(
                 text,
                 @"\bnot in market\b",
@@ -141,6 +142,19 @@ public static class Consent
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
             @"\b(?:don'?t|do\s+not)\s+contact\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    // Live law treats explicit no-interest as do-not-pursue. "not in market"
+    // never matches the ordinary SMS reply "not interested". A shopper who is
+    // "not interested in the red one" is still looking.
+    private static bool InterestRefused(string text)
+    {
+        var straight = StraightApostrophes(text);
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            straight,
+            @"\b(?:lost interest|no longer interested)\b|\bnot interested\b(?!\s+in\s+(?:the|a|an|that|this)\b)",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
