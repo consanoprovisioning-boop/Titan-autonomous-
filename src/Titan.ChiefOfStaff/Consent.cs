@@ -103,6 +103,13 @@ public static class Consent
             return true;
         }
 
+        // "never contact me" already holds. Channel wording such as
+        // "never text me" / "never email me" never contains that phrase.
+        if (NeverChannelRefused(text))
+        {
+            return true;
+        }
+
         var straight = StraightApostrophes(text);
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
@@ -111,6 +118,13 @@ public static class Consent
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline);
     }
+
+    private static bool NeverChannelRefused(string text)
+        => System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"\bnever\s+(?:text|email|e-mail|sms|message)s?\s+me\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     // CANCEL, QUIT, END, and REVOKE are carrier opt-out replies, same class as STOP.
     // Match a bare keyword or a recorded reply. Do not treat "cancel my appointment"

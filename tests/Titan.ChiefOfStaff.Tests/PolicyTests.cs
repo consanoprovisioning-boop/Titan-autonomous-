@@ -142,6 +142,10 @@ public class PolicyTests
         Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: never contact me again") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Please never contact me.") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Customer said never contact me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Inbound SMS: never text me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please never text me again") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Customer said never email me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("never SMS me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: not interested") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Customer said I'm not interested") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("no longer interested") ?? "", StringComparison.OrdinalIgnoreCase);
@@ -157,6 +161,7 @@ public class PolicyTests
         Assert.Null(Consent.BlockReason("Please opt me into the Saturday visit."));
         Assert.Null(Consent.BlockReason("Please leave the trade alone until I decide."));
         Assert.Null(Consent.BlockReason("I never contacted the co-buyer. Interested in a Sentra."));
+        Assert.Null(Consent.BlockReason("I never texted the co-buyer. Interested in a Sentra."));
         Assert.Null(Consent.BlockReason("Please contact me, I never got the last email."));
 
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
@@ -252,6 +257,18 @@ public class PolicyTests
         Assert.Contains(
             "asked off",
             WorkOrder.HoldReason(notInterested, now) ?? "",
+            StringComparison.OrdinalIgnoreCase);
+        var neverText = new OrganizerRow(
+            "Pat",
+            "Bordine, Glenn",
+            WorkQueue.NewLeads,
+            null,
+            null,
+            false,
+            "Inbound SMS: never text me");
+        Assert.Contains(
+            "consent",
+            WorkOrder.HoldReason(neverText, now) ?? "",
             StringComparison.OrdinalIgnoreCase);
         Assert.True(Consent.PromisesForbiddenTerms("I can get you $299/mo at 1.9 APR"));
         Assert.False(Consent.PromisesForbiddenTerms("Come see us for all possible qualifying incentives, rebates, and special manufacturer APR programs. Wednesday at 10?"));
