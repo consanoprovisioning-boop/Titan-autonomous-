@@ -70,7 +70,8 @@ public static class Consent
         if (Contains(
                 text,
                 "do not text",
-                "dnt",
+                "do not email",
+                "do not e-mail",
                 "opt-out",
                 "opt out",
                 "optout",
@@ -92,7 +93,7 @@ public static class Consent
 
         if (System.Text.RegularExpressions.Regex.IsMatch(
                 text,
-                @"\bstop\b",
+                @"\b(?:stop|stopall|dnt)\b",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase))
         {
             return true;
@@ -106,7 +107,7 @@ public static class Consent
         var straight = StraightApostrophes(text);
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
-            @"\b(?:don'?t|do\s+not)\s+(?:sms|message)s?\b|\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
+            @"\b(?:don'?t|do\s+not)\s+(?:text|email|e-mail|sms|message)s?\b|\bnever\s+(?:text|email|e-mail|sms|message)s?\s+me\b|\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline);

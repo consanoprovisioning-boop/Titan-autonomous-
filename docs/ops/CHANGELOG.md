@@ -1,5 +1,11 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-30 — PR #84 follow-up: profile evidence, not free text
+
+Daily Organizer text is discovery only. No list row can establish assignment, prior Titan activity, or verified contact history, even if it contains an exact full name or a completion-note phrase. WorkOrder requires an explicitly verified profile/history and matches the assigned-consultant field exactly; it retains consent and ownership checks, the 72-hour hold and 96-hour evidence rules. The organizer tick reports held/profile-review rows rather than calling them qualified. Profile verification must read the actual CRM record and attributed history before setting the new evidence flag.
+
+Related consent guards recognize explicit never-text/email/message requests, do-not-email, common contractions, STOPALL, and standalone DNT while avoiding false DNT matches in words like didnt and couldnt. This incorporates the source-level protection from PR #83 and related consent improvements. No CRM or live Windows session was used for these changes. The Windows x64 managed assembly was rebuilt with .NET 8 against the existing distribution dependency assemblies; the matching PDB and SHA256 manifest were refreshed. The launcher and dependency files were retained unchanged. The standard full publish/test suite still needs a successful NuGet restore.
+
 ## 2026-12-30 — Tick does not treat a customer named Glenn or a Titan truck as Glenn's lead
 
 Daily Organizer tick copied each visible line into AssignedTo and treated any line containing Glenn or Bordine as Glenn-assigned. A customer named Glenn Adams, assigned to another consultant, skipped the 72h/96h hold. The same parser marked TitanTouched when the line named a Titan truck, which also skipped the 96h silence check. Assignment now requires Bordine, Glenn or Glenn Bordine. TitanTouched now requires the system completion stamp.
