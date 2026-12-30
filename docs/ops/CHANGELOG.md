@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-30 — Tick does not treat a customer named Glenn or a Titan truck as Glenn's lead
+
+Daily Organizer tick copied each visible line into AssignedTo and treated any line containing Glenn or Bordine as Glenn-assigned. A customer named Glenn Adams, assigned to another consultant, skipped the 72h/96h hold. The same parser marked TitanTouched when the line named a Titan truck, which also skipped the 96h silence check. Assignment now requires Bordine, Glenn or Glenn Bordine. TitanTouched now requires the system completion stamp.
+
 ## 2026-12-14 — CHECKIN does not replace a real Chrome tab
 
 When no Eleads tab is open, CHECKIN used to navigate the first Chrome tab to the login URL. A mail draft or another unsaved page in that tab was discarded. CHECKIN now reuses a blank or New Tab page, and otherwise opens the login in a new tab.

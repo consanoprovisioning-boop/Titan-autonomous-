@@ -30,9 +30,11 @@ public static class WorkOrder
         WorkQueue.Database
     ];
 
+    // Tick copies the whole organizer line into AssignedTo. A bare "Glenn" or
+    // "Bordine" also matches a customer name, which skipped the 72h/96h hold.
     public static bool IsGlennAssigned(string assignedTo)
-        => assignedTo.Contains("Bordine", StringComparison.OrdinalIgnoreCase)
-           || assignedTo.Contains("Glenn", StringComparison.OrdinalIgnoreCase);
+        => assignedTo.Contains("Bordine, Glenn", StringComparison.OrdinalIgnoreCase)
+           || assignedTo.Contains("Glenn Bordine", StringComparison.OrdinalIgnoreCase);
 
     public static string? HoldReason(OrganizerRow row, DateTimeOffset nowEt)
     {

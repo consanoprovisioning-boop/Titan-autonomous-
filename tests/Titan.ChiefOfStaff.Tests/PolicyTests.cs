@@ -265,5 +265,37 @@ public class PolicyTests
         Assert.Contains("72h", WorkOrder.HoldReason(other, now) ?? "");
         var glenn = new OrganizerRow("Pat", "Bordine, Glenn", WorkQueue.NewLeads, now.AddHours(-2), now, false, "note yesterday");
         Assert.Null(WorkOrder.HoldReason(glenn, now));
+        Assert.True(WorkOrder.IsGlennAssigned("Bordine, Glenn"));
+        Assert.True(WorkOrder.IsGlennAssigned("Glenn Bordine"));
+        Assert.False(WorkOrder.IsGlennAssigned("Glenn Adams"));
+        Assert.False(WorkOrder.IsGlennAssigned("Smith, Pat"));
+    }
+
+    [Fact]
+    public void Organizer_tick_does_not_treat_a_customer_named_glenn_or_a_titan_truck_as_glenn_work()
+    {
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var organizer = string.Join('\n', new[]
+        {
+            "Internet new lead Glenn Adams assigned Smith, Pat looking at Sentra",
+            "Internet new lead Pat Lee assigned Smith, Pat interested in Titan SV",
+            "Internet new lead Jane Doe assigned Bordine, Glenn interested in Sentra",
+            "Internet new lead Riley Fox assigned Smith, Pat SMS text completed via system",
+        });
+
+        var rows = WorkTick.ParseVisibleRows(organizer, WorkQueue.NewLeads);
+        Assert.Equal(4, rows.Count);
+
+        Assert.Contains("96h", WorkOrder.HoldReason(rows[0], now) ?? "");
+        Assert.False(WorkOrder.IsGlennAssigned(rows[0].AssignedTo));
+
+        Assert.Contains("96h", WorkOrder.HoldReason(rows[1], now) ?? "");
+        Assert.False(rows[1].TitanTouched);
+
+        Assert.Null(WorkOrder.HoldReason(rows[2], now));
+        Assert.True(WorkOrder.IsGlennAssigned(rows[2].AssignedTo));
+
+        Assert.True(rows[3].TitanTouched);
+        Assert.Null(WorkOrder.HoldReason(rows[3], now));
     }
 }

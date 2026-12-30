@@ -73,12 +73,17 @@ public sealed class WorkTick
                 Queue: queue,
                 LastContact: null,
                 OpenedAt: null,
-                TitanTouched: raw.Contains("Titan", StringComparison.OrdinalIgnoreCase),
+                TitanTouched: TouchedByTitan(raw),
                 HistoryText: raw));
         }
 
         return rows;
     }
+
+    // "Titan" on an organizer line is usually the truck. The work-log proof
+    // notes are "Manual email completed via system." and "SMS text completed via system."
+    private static bool TouchedByTitan(string line)
+        => line.Contains("via system", StringComparison.OrdinalIgnoreCase);
 
     private static bool LineLooksLikeRow(string line, WorkQueue queue)
     {
