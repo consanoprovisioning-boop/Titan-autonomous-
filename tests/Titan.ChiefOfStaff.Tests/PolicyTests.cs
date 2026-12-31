@@ -314,6 +314,10 @@ public class PolicyTests
     [Theory]
     [InlineData("Never text me")]
     [InlineData("Never text or email me")]
+    [InlineData("never email or text me")]
+    [InlineData("Never text, email, or call me")]
+    [InlineData("never text and email me")]
+    [InlineData("never ever text me")]
     [InlineData("Never email and text me")]
     [InlineData("Never text, email, or SMS me")]
     [InlineData("Never text/email me")]
@@ -322,6 +326,11 @@ public class PolicyTests
     [InlineData("Inbound SMS - never email me")]
     [InlineData("Customer said 'never email me'")]
     [InlineData("Never ever text me.")]
+    [InlineData("Don't ever email me")]
+    [InlineData("Do not ever text me")]
+    [InlineData("don't EVER text me again")]
+    [InlineData("please do not text or email me")]
+    [InlineData("Don’t email or text me")]
     [InlineData("Please don't ever email me")]
     [InlineData("Please don’t ever text me")]
     [InlineData("Do not ever send me emails")]
@@ -344,8 +353,21 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("don't contact me")]
+    public void Explicit_contact_refusal_holds_verified_profile(string history)
+    {
+        Assert.Contains("asked off", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, true, history, ProfileHistoryVerified: true);
+        Assert.Contains("asked off", WorkOrder.HoldReason(row, now) ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
     [InlineData("He never texts me")]
     [InlineData("She never emails me")]
+    [InlineData("Customer never texts me back")]
+    [InlineData("She never emails me back")]
     [InlineData("They never text me")]
     [InlineData("Customer said he never texts me")]
     [InlineData("Customer said they never email me")]

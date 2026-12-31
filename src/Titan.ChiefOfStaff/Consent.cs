@@ -119,9 +119,10 @@ public static class Consent
     }
 
     // A refusal can name several channels or include "ever". Use base-form
-    // verbs, not plural/conjugated forms ("he never texts me"). The "never"
-    // imperative must start a clause or reported utterance; ordinary narrative
-    // such as "they never email me" is not itself a revocation.
+    // verbs, not plural/conjugated forms ("he never texts me", "Customer never
+    // texts me back"). The "never" imperative must start a clause or reported
+    // utterance; ordinary narrative such as "they never email me" is not itself
+    // a revocation. A later joined "call" does not drop an SMS/email opt-out.
     private static bool ExplicitChannelRefusal(string text)
     {
         const System.Text.RegularExpressions.RegexOptions Options =
@@ -130,8 +131,11 @@ public static class Consent
             | System.Text.RegularExpressions.RegexOptions.Multiline;
 
         const string Channel = @"(?:text|e-?mail|sms|message)\b";
+        // Later items in a coordinated refusal may also name a voice channel
+        // ("Never text, email, or call me") without dropping the SMS/email opt-out.
+        const string ChannelOrCall = @"(?:text|e-?mail|sms|message|call)\b";
         const string Join = @"(?:[ \t]*,[ \t]*(?:(?:and/or|and|or)[ \t]+)?|[ \t]*/[ \t]*|[ \t]+(?:and/or|and|or)[ \t]+)";
-        const string Channels = Channel + "(?:" + Join + Channel + ")*";
+        const string Channels = Channel + "(?:" + Join + ChannelOrCall + ")*";
         const string SendToMe = @"send[ \t]+me[ \t]+(?:texts?|e-?mails?|sms|messages?)\b";
         const string Intensifier = @"(?:(?:ever|again|please)[ \t]+)*";
 

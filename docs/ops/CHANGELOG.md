@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-31 — PR #84 Bugbot consent phrases
+
+Coordinated never-channel refusals now hold when the list also names a voice channel (“Never text, email, or call me”). Intensified and combined SMS/email refusals from the review (“never email or text me”, “Don't ever email me”, curly-apostrophe “Don’t email or text me”) stay blocked. Descriptive notes that someone never texts or emails back still do not become opt-outs. Theory cases cover each reviewed phrase. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.
+
 ## 2026-12-30 — PR #84 consent review follow-up
 
 Explicit refusal recognition now covers coordinated channels (including “never text or email me”), intensifiers (“don't ever email me”), and requests not to send messages. The “never” imperative is scoped to a clause or reported utterance and uses base-form channel verbs, so descriptive notes such as “he never texts me” or “they never email me” do not become opt-outs. Existing STOP/DNT, profile verification, exact assignment, ownership, and contact timing safeguards remain. Regression coverage checks both consent and verified-profile eligibility. The x64 managed assembly, symbols, and checksum manifest were refreshed against the unchanged package dependencies. No live CRM session or customer sends occurred.
