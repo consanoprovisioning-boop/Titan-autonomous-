@@ -1,5 +1,23 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-31 — PR #84 Bugbot consent phrases
+
+Coordinated never-channel refusals now hold when the list also names a voice channel (“Never text, email, or call me”). Intensified and combined SMS/email refusals from the review (“never email or text me”, “Don't ever email me”, curly-apostrophe “Don’t email or text me”) stay blocked. Descriptive notes that someone never texts or emails back still do not become opt-outs. Theory cases cover each reviewed phrase. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.
+
+## 2026-12-30 — PR #84 consent review follow-up
+
+Explicit refusal recognition now covers coordinated channels (including “never text or email me”), intensifiers (“don't ever email me”), and requests not to send messages. The “never” imperative is scoped to a clause or reported utterance and uses base-form channel verbs, so descriptive notes such as “he never texts me” or “they never email me” do not become opt-outs. Existing STOP/DNT, profile verification, exact assignment, ownership, and contact timing safeguards remain. Regression coverage checks both consent and verified-profile eligibility. The x64 managed assembly, symbols, and checksum manifest were refreshed against the unchanged package dependencies. No live CRM session or customer sends occurred.
+
+## 2026-12-30 — PR #84 follow-up: profile evidence, not free text
+
+Daily Organizer text is discovery only. No list row can establish assignment, prior Titan activity, or verified contact history, even if it contains an exact full name or a completion-note phrase. WorkOrder requires an explicitly verified profile/history and matches the assigned-consultant field exactly; it retains consent and ownership checks, the 72-hour hold and 96-hour evidence rules. The organizer tick reports held/profile-review rows rather than calling them qualified. Profile verification must read the actual CRM record and attributed history before setting the new evidence flag.
+
+Related consent guards recognize explicit never-text/email/message requests, do-not-email, common contractions, STOPALL, and standalone DNT while avoiding false DNT matches in words like didnt and couldnt. This incorporates the source-level protection from PR #83 and related consent improvements. No CRM or live Windows session was used for these changes. The Windows x64 managed assembly was rebuilt with .NET 8 against the existing distribution dependency assemblies; the matching PDB and SHA256 manifest were refreshed. The launcher and dependency files were retained unchanged. The standard full publish/test suite still needs a successful NuGet restore.
+
+## 2026-12-30 — Tick does not treat a customer named Glenn or a Titan truck as Glenn's lead
+
+Daily Organizer tick copied each visible line into AssignedTo and treated any line containing Glenn or Bordine as Glenn-assigned. A customer named Glenn Adams, assigned to another consultant, skipped the 72h/96h hold. The same parser marked TitanTouched when the line named a Titan truck, which also skipped the 96h silence check. Assignment now requires Bordine, Glenn or Glenn Bordine. TitanTouched now requires the system completion stamp.
+
 ## 2026-12-14 — CHECKIN does not replace a real Chrome tab
 
 When no Eleads tab is open, CHECKIN used to navigate the first Chrome tab to the login URL. A mail draft or another unsaved page in that tab was discarded. CHECKIN now reuses a blank or New Tab page, and otherwise opens the login in a new tab.

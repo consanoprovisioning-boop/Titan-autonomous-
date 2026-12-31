@@ -261,9 +261,127 @@ public class PolicyTests
     public void Work_order_holds_other_consultants()
     {
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
-        var other = new OrganizerRow("Pat", "Smith, Pat", WorkQueue.NewLeads, now.AddHours(-2), now.AddHours(-3), false, "note yesterday");
+        var other = new OrganizerRow("Pat", "Smith, Pat", WorkQueue.NewLeads, now.AddHours(-2), now.AddHours(-3), false, "note yesterday", ProfileHistoryVerified: true);
         Assert.Contains("72h", WorkOrder.HoldReason(other, now) ?? "");
-        var glenn = new OrganizerRow("Pat", "Bordine, Glenn", WorkQueue.NewLeads, now.AddHours(-2), now, false, "note yesterday");
+        var glenn = new OrganizerRow("Pat", "Bordine, Glenn", WorkQueue.NewLeads, now.AddHours(-2), now, false, "note yesterday", ProfileHistoryVerified: true);
         Assert.Null(WorkOrder.HoldReason(glenn, now));
+        Assert.True(WorkOrder.IsGlennAssigned("Bordine, Glenn"));
+        Assert.True(WorkOrder.IsGlennAssigned("Glenn Bordine"));
+        Assert.True(WorkOrder.IsGlennAssigned("  BORDINE, GLENN  "));
+        Assert.False(WorkOrder.IsGlennAssigned(null));
+        Assert.False(WorkOrder.IsGlennAssigned("Glenn Adams"));
+        Assert.False(WorkOrder.IsGlennAssigned("Smith, Pat"));
+        Assert.False(WorkOrder.IsGlennAssigned("Smith, Pat; note: Glenn Bordine"));
+        Assert.False(WorkOrder.IsGlennAssigned("Glenn Bordine Jr"));
+        Assert.False(WorkOrder.IsGlennAssigned("Bordine, Glenn and Smith, Pat"));
     }
+
+    [Theory]
+    [InlineData("Internet new lead Glenn Adams assigned Smith, Pat looking at Sentra")]
+    [InlineData("Internet new lead Glenn Bordine assigned Smith, Pat")]
+    [InlineData("Internet new lead Pat Lee assigned Smith, Pat; note: Bordine, Glenn")]
+    [InlineData("Internet new lead Pat Lee assigned Smith, Pat interested in Titan SV")]
+    [InlineData("Internet new lead Riley Fox assigned Smith, Pat via system")]
+    [InlineData("Internet new lead Riley Fox assigned Smith, Pat SMS text completed via system")]
+    [InlineData("Internet new lead Jane Doe assigned Bordine, Glenn interested in Sentra")]
+    public void Organizer_text_is_not_assignment_or_completed_activity_evidence(string line)
+    {
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = Assert.Single(WorkTick.ParseVisibleRows(line, WorkQueue.NewLeads));
+        Assert.False(WorkOrder.IsGlennAssigned(row.AssignedTo));
+        Assert.False(row.TitanTouched);
+        Assert.False(row.ProfileHistoryVerified);
+        Assert.Contains("Manual verification required", WorkOrder.HoldReason(row, now) ?? "");
+    }
+
+    [Fact]
+    public void Only_verified_profile_can_supply_assignment_or_titan_activity()
+    {
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, true, "Note: SMS text completed via system.");
+        Assert.Contains("Manual verification required", WorkOrder.HoldReason(row, now) ?? "");
+        Assert.Null(WorkOrder.HoldReason(row with { ProfileHistoryVerified = true }, now));
+
+        var other = row with { AssignedTo = "Smith, Pat", TitanTouched = false, ProfileHistoryVerified = true };
+        Assert.Contains("96h", WorkOrder.HoldReason(other, now) ?? "");
+        Assert.Contains("72h", WorkOrder.HoldReason(other with { LastContact = now.AddHours(-2), TitanTouched = true }, now) ?? "");
+        Assert.Null(WorkOrder.HoldReason(other with { LastContact = now.AddHours(-97) }, now));
+        Assert.Null(WorkOrder.HoldReason(other with { TitanTouched = true }, now));
+        Assert.Contains("consent", WorkOrder.HoldReason(row with { ProfileHistoryVerified = true, HistoryText = "Never email me." }, now) ?? "");
+    }
+
+    [Theory]
+    [InlineData("Never text me")]
+    [InlineData("Never text or email me")]
+    [InlineData("never email or text me")]
+    [InlineData("Never text, email, or call me")]
+    [InlineData("never text and email me")]
+    [InlineData("never ever text me")]
+    [InlineData("Never email and text me")]
+    [InlineData("Never text, email, or SMS me")]
+    [InlineData("Never text/email me")]
+    [InlineData("Customer said: never text or email me again.")]
+    [InlineData("Inbound SMS: Please never email me.")]
+    [InlineData("Inbound SMS - never email me")]
+    [InlineData("Customer said 'never email me'")]
+    [InlineData("Never ever text me.")]
+    [InlineData("Don't ever email me")]
+    [InlineData("Do not ever text me")]
+    [InlineData("don't EVER text me again")]
+    [InlineData("please do not text or email me")]
+    [InlineData("Don’t email or text me")]
+    [InlineData("Please don't ever email me")]
+    [InlineData("Please don’t ever text me")]
+    [InlineData("Do not ever send me emails")]
+    [InlineData("Do not ever SMS me")]
+    [InlineData("Never send me texts or emails")]
+    [InlineData("Customer said never email me")]
+    [InlineData("Never SMS me")]
+    [InlineData("Never message me")]
+    [InlineData("Don't text me anymore")]
+    [InlineData("Don’t email me")]
+    [InlineData("Do not email")]
+    [InlineData("STOPALL")]
+    [InlineData("DNT")]
+    public void Explicit_channel_refusal_blocks_verified_profile(string history)
+    {
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, true, history, ProfileHistoryVerified: true);
+        Assert.Contains("consent", WorkOrder.HoldReason(row, now) ?? "");
+    }
+
+    [Theory]
+    [InlineData("don't contact me")]
+    public void Explicit_contact_refusal_holds_verified_profile(string history)
+    {
+        Assert.Contains("asked off", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, true, history, ProfileHistoryVerified: true);
+        Assert.Contains("asked off", WorkOrder.HoldReason(row, now) ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("He never texts me")]
+    [InlineData("She never emails me")]
+    [InlineData("Customer never texts me back")]
+    [InlineData("She never emails me back")]
+    [InlineData("They never text me")]
+    [InlineData("Customer said he never texts me")]
+    [InlineData("Customer said they never email me")]
+    [InlineData("I never texted the co-buyer")]
+    [InlineData("I never got the last email")]
+    [InlineData("Customer didnt answer")]
+    [InlineData("Customer couldnt attend")]
+    public void Ordinary_non_refusal_does_not_block_consent(string history)
+    {
+        Assert.Null(Consent.BlockReason(history));
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, false, history, ProfileHistoryVerified: true);
+        Assert.Null(WorkOrder.HoldReason(row, now));
+    }
+
 }

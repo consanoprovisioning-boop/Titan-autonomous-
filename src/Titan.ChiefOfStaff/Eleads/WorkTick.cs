@@ -32,7 +32,6 @@ public sealed class WorkTick
         var smsOpen = Policy.SmsOpen(nowEt);
         var seen = 0;
         var held = 0;
-        var ready = 0;
         foreach (var queue in WorkOrder.MandatoryOrder)
         {
             store.WriteHeartbeat(store.ReadHeartbeat() with { State = "Tick" + queue });
@@ -40,23 +39,20 @@ public sealed class WorkTick
             foreach (var row in rows)
             {
                 seen++;
-                var hold = WorkOrder.HoldReason(row, nowEt);
-                if (hold is not null)
-                {
-                    held++;
-                    store.Log(queue.ToString(), "hold", hold, rooftop, row.CustomerKey);
-                    continue;
-                }
-
-                ready++;
-                var channel = smsOpen ? "SMS+email window" : "email-only window";
-                store.Log(queue.ToString(), "qualified", $"{channel}; no send from a list row. Eligible work still needs consent, identity, and CRM history under Bordine, Glenn.", rooftop, row.CustomerKey);
+                var hold = WorkOrder.HoldReason(row, nowEt)
+                    ?? "Complete customer profile and activity history required before qualification.";
+                held++;
+                store.Log(queue.ToString(), "hold", hold, rooftop, row.CustomerKey);
             }
         }
 
-        return new TickResult($"Tick {rooftop}: {seen} visible rows, {ready} qualified, {held} held. Sends only after a live composer is filled from the profile and CRM history shows the completed activity. SMS {(smsOpen ? "open" : "closed")}.", false);
+        return new TickResult($"Tick {rooftop}: {seen} visible rows, {held} require profile review or are held. Organizer text is not proof of eligibility. No send was made. SMS {(smsOpen ? "open" : "closed")}.", false);
     }
 
+    // A flattened organizer row is a discovery hint, not profile evidence.
+    // Even a verbatim completion-note phrase can be customer-entered text.
+    // Only the full CRM profile and its attributed activity history may establish
+    // assignment, contact timestamps, or prior Titan activity.
     public static IReadOnlyList<OrganizerRow> ParseVisibleRows(string organizerText, WorkQueue queue)
     {
         var rows = new List<OrganizerRow>();
@@ -69,12 +65,13 @@ public sealed class WorkTick
 
             rows.Add(new OrganizerRow(
                 CustomerKey: raw,
-                AssignedTo: raw,
+                AssignedTo: string.Empty,
                 Queue: queue,
                 LastContact: null,
                 OpenedAt: null,
-                TitanTouched: raw.Contains("Titan", StringComparison.OrdinalIgnoreCase),
-                HistoryText: raw));
+                TitanTouched: false,
+                HistoryText: raw,
+                ProfileHistoryVerified: false));
         }
 
         return rows;

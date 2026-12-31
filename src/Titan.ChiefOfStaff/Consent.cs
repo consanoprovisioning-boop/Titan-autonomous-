@@ -70,7 +70,8 @@ public static class Consent
         if (Contains(
                 text,
                 "do not text",
-                "dnt",
+                "do not email",
+                "do not e-mail",
                 "opt-out",
                 "opt out",
                 "optout",
@@ -92,7 +93,7 @@ public static class Consent
 
         if (System.Text.RegularExpressions.Regex.IsMatch(
                 text,
-                @"\bstop\b",
+                @"\b(?:stop|stopall|dnt)\b",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase))
         {
             return true;
@@ -104,12 +105,55 @@ public static class Consent
         }
 
         var straight = StraightApostrophes(text);
+        if (ExplicitChannelRefusal(straight))
+        {
+            return true;
+        }
+
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
-            @"\b(?:don'?t|do\s+not)\s+(?:sms|message)s?\b|\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
+            @"\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline);
+    }
+
+    // A refusal can name several channels or include "ever". Use base-form
+    // verbs, not plural/conjugated forms ("he never texts me", "Customer never
+    // texts me back"). The "never" imperative must start a clause or reported
+    // utterance; ordinary narrative such as "they never email me" is not itself
+    // a revocation. A later joined "call" does not drop an SMS/email opt-out.
+    private static bool ExplicitChannelRefusal(string text)
+    {
+        const System.Text.RegularExpressions.RegexOptions Options =
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | System.Text.RegularExpressions.RegexOptions.Multiline;
+
+        const string Channel = @"(?:text|e-?mail|sms|message)\b";
+        // Later items in a coordinated refusal may also name a voice channel
+        // ("Never text, email, or call me") without dropping the SMS/email opt-out.
+        const string ChannelOrCall = @"(?:text|e-?mail|sms|message|call)\b";
+        const string Join = @"(?:[ \t]*,[ \t]*(?:(?:and/or|and|or)[ \t]+)?|[ \t]*/[ \t]*|[ \t]+(?:and/or|and|or)[ \t]+)";
+        const string Channels = Channel + "(?:" + Join + ChannelOrCall + ")*";
+        const string SendToMe = @"send[ \t]+me[ \t]+(?:texts?|e-?mails?|sms|messages?)\b";
+        const string Intensifier = @"(?:(?:ever|again|please)[ \t]+)*";
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(
+                text,
+                @"\b(?:don'?t|do[ \t]+not)[ \t]+" + Intensifier + "(?:" + Channels + "|" + SendToMe + ")",
+                Options))
+        {
+            return true;
+        }
+
+        const string UtteranceStart = @"(?:^|[\r\n.!?;:""“”']|\b(?:inbound(?:[ \t]+(?:sms|email))?|said|replied|texted|wrote|asked|requested|sent|told[ \t]+(?:me|us))\b[ \t]*[:\-]?[ \t]*)";
+        const string RecipientOrEnd = @"(?:[ \t]+(?:me|again)\b|(?=[ \t]*(?:[.!?""“”']|\r?$)))";
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            UtteranceStart + @"[ \t]*(?:please[ \t]+)?never[ \t]+" + Intensifier
+                + "(?:" + Channels + RecipientOrEnd + "|" + SendToMe + ")",
+            Options);
     }
 
     // CANCEL, QUIT, END, and REVOKE are carrier opt-out replies, same class as STOP.

@@ -18,7 +18,8 @@ public sealed record OrganizerRow(
     string HistoryText,
     DateTimeOffset? PurchasedAt = null,
     bool RecentInquiry = false,
-    int? ModelYear = null);
+    int? ModelYear = null,
+    bool ProfileHistoryVerified = false);
 
 public static class WorkOrder
 {
@@ -30,9 +31,11 @@ public static class WorkOrder
         WorkQueue.Database
     ];
 
-    public static bool IsGlennAssigned(string assignedTo)
-        => assignedTo.Contains("Bordine", StringComparison.OrdinalIgnoreCase)
-           || assignedTo.Contains("Glenn", StringComparison.OrdinalIgnoreCase);
+    // Accept only the assigned-consultant field from a verified profile.
+    // A name mentioned in customer text, notes, or a combined cell is not assignment.
+    public static bool IsGlennAssigned(string? assignedTo)
+        => string.Equals(assignedTo?.Trim(), "Bordine, Glenn", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(assignedTo?.Trim(), "Glenn Bordine", StringComparison.OrdinalIgnoreCase);
 
     public static string? HoldReason(OrganizerRow row, DateTimeOffset nowEt)
     {
@@ -46,6 +49,11 @@ public static class WorkOrder
         if (ownership is not null)
         {
             return ownership;
+        }
+
+        if (!row.ProfileHistoryVerified)
+        {
+            return "Manual verification required — complete customer profile and activity history not verified.";
         }
 
         if (IsGlennAssigned(row.AssignedTo))

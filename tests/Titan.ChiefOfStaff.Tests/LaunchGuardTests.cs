@@ -43,7 +43,8 @@ public class LaunchGuardTests
             "Customer owns a vehicle.",
             PurchasedAt: now.AddDays(-200),
             RecentInquiry: false,
-            ModelYear: 2019);
+            ModelYear: 2019,
+            ProfileHistoryVerified: true);
         Assert.Contains("180-day", WorkOrder.HoldReason(held, now) ?? "");
         Assert.Null(WorkOrder.HoldReason(held with { RecentInquiry = true }, now));
     }
