@@ -313,6 +313,20 @@ public class PolicyTests
 
     [Theory]
     [InlineData("Never text me")]
+    [InlineData("Never text or email me")]
+    [InlineData("Never email and text me")]
+    [InlineData("Never text, email, or SMS me")]
+    [InlineData("Never text/email me")]
+    [InlineData("Customer said: never text or email me again.")]
+    [InlineData("Inbound SMS: Please never email me.")]
+    [InlineData("Inbound SMS - never email me")]
+    [InlineData("Customer said 'never email me'")]
+    [InlineData("Never ever text me.")]
+    [InlineData("Please don't ever email me")]
+    [InlineData("Please don’t ever text me")]
+    [InlineData("Do not ever send me emails")]
+    [InlineData("Do not ever SMS me")]
+    [InlineData("Never send me texts or emails")]
     [InlineData("Customer said never email me")]
     [InlineData("Never SMS me")]
     [InlineData("Never message me")]
@@ -330,11 +344,22 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("He never texts me")]
+    [InlineData("She never emails me")]
+    [InlineData("They never text me")]
+    [InlineData("Customer said he never texts me")]
+    [InlineData("Customer said they never email me")]
     [InlineData("I never texted the co-buyer")]
     [InlineData("I never got the last email")]
     [InlineData("Customer didnt answer")]
     [InlineData("Customer couldnt attend")]
     public void Ordinary_non_refusal_does_not_block_consent(string history)
-        => Assert.Null(Consent.BlockReason(history));
+    {
+        Assert.Null(Consent.BlockReason(history));
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, false, history, ProfileHistoryVerified: true);
+        Assert.Null(WorkOrder.HoldReason(row, now));
+    }
 
 }

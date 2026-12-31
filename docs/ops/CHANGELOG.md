@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-30 — PR #84 consent review follow-up
+
+Explicit refusal recognition now covers coordinated channels (including “never text or email me”), intensifiers (“don't ever email me”), and requests not to send messages. The “never” imperative is scoped to a clause or reported utterance and uses base-form channel verbs, so descriptive notes such as “he never texts me” or “they never email me” do not become opt-outs. Existing STOP/DNT, profile verification, exact assignment, ownership, and contact timing safeguards remain. Regression coverage checks both consent and verified-profile eligibility. The x64 managed assembly, symbols, and checksum manifest were refreshed against the unchanged package dependencies. No live CRM session or customer sends occurred.
+
 ## 2026-12-30 — PR #84 follow-up: profile evidence, not free text
 
 Daily Organizer text is discovery only. No list row can establish assignment, prior Titan activity, or verified contact history, even if it contains an exact full name or a completion-note phrase. WorkOrder requires an explicitly verified profile/history and matches the assigned-consultant field exactly; it retains consent and ownership checks, the 72-hour hold and 96-hour evidence rules. The organizer tick reports held/profile-review rows rather than calling them qualified. Profile verification must read the actual CRM record and attributed history before setting the new evidence flag.
