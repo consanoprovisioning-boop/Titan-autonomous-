@@ -316,6 +316,14 @@ public class PolicyTests
     [InlineData("Never text or email me")]
     [InlineData("never email or text me")]
     [InlineData("Never text, email, or call me")]
+    [InlineData("Never call or text me")]
+    [InlineData("Don't call or text me")]
+    [InlineData("Never call, text, or email me")]
+    [InlineData("Don't call, text, or email me")]
+    [InlineData("please don't call or text")]
+    [InlineData("Inbound SMS: never call or text me")]
+    [InlineData("Customer said don't call or text me")]
+    [InlineData("never text, thanks")]
     [InlineData("never text and email me")]
     [InlineData("never ever text me")]
     [InlineData("Never email and text me")]
@@ -375,6 +383,8 @@ public class PolicyTests
     [InlineData("I never got the last email")]
     [InlineData("Customer didnt answer")]
     [InlineData("Customer couldnt attend")]
+    [InlineData("don't call me")]
+    [InlineData("never call me")]
     public void Ordinary_non_refusal_does_not_block_consent(string history)
     {
         Assert.Null(Consent.BlockReason(history));

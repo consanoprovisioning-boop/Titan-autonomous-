@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-31 — Call-first channel refusals hold
+
+A coordinated refusal that names call before text or email (“Don't call or text me”, “Never call, text, or email me”) now takes the same SMS/email consent hold as “Never text or call me”. Call-only wording stays outside that SMS/email block. A comma after “never text” also ends the refusal clause. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.
+
 ## 2026-12-31 — PR #84 Bugbot consent phrases
 
 Coordinated never-channel refusals now hold when the list also names a voice channel (“Never text, email, or call me”). Intensified and combined SMS/email refusals from the review (“never email or text me”, “Don't ever email me”, curly-apostrophe “Don’t email or text me”) stay blocked. Descriptive notes that someone never texts or emails back still do not become opt-outs. Theory cases cover each reviewed phrase. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.

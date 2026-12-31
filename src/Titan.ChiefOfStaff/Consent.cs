@@ -122,7 +122,8 @@ public static class Consent
     // verbs, not plural/conjugated forms ("he never texts me", "Customer never
     // texts me back"). The "never" imperative must start a clause or reported
     // utterance; ordinary narrative such as "they never email me" is not itself
-    // a revocation. A later joined "call" does not drop an SMS/email opt-out.
+    // a revocation. A joined "call" does not drop an SMS/email opt-out, including
+    // when call is named first.
     private static bool ExplicitChannelRefusal(string text)
     {
         const System.Text.RegularExpressions.RegexOptions Options =
@@ -131,11 +132,14 @@ public static class Consent
             | System.Text.RegularExpressions.RegexOptions.Multiline;
 
         const string Channel = @"(?:text|e-?mail|sms|message)\b";
-        // Later items in a coordinated refusal may also name a voice channel
-        // ("Never text, email, or call me") without dropping the SMS/email opt-out.
+        // A coordinated refusal may name call first ("Don't call or text me",
+        // "Never call, text, or email me"). Call-only stays a phone request.
         const string ChannelOrCall = @"(?:text|e-?mail|sms|message|call)\b";
         const string Join = @"(?:[ \t]*,[ \t]*(?:(?:and/or|and|or)[ \t]+)?|[ \t]*/[ \t]*|[ \t]+(?:and/or|and|or)[ \t]+)";
-        const string Channels = Channel + "(?:" + Join + ChannelOrCall + ")*";
+        const string Channels =
+            "(?:" + Channel + "(?:" + Join + ChannelOrCall + ")*|"
+            + @"call\b(?:" + Join + ChannelOrCall + ")*" + Join + Channel
+            + "(?:" + Join + ChannelOrCall + ")*)";
         const string SendToMe = @"send[ \t]+me[ \t]+(?:texts?|e-?mails?|sms|messages?)\b";
         const string Intensifier = @"(?:(?:ever|again|please)[ \t]+)*";
 
@@ -148,7 +152,7 @@ public static class Consent
         }
 
         const string UtteranceStart = @"(?:^|[\r\n.!?;:""“”']|\b(?:inbound(?:[ \t]+(?:sms|email))?|said|replied|texted|wrote|asked|requested|sent|told[ \t]+(?:me|us))\b[ \t]*[:\-]?[ \t]*)";
-        const string RecipientOrEnd = @"(?:[ \t]+(?:me|again)\b|(?=[ \t]*(?:[.!?""“”']|\r?$)))";
+        const string RecipientOrEnd = @"(?:[ \t]+(?:me|again)\b|(?=[ \t]*(?:[,.!?""“”']|\r?$)))";
         return System.Text.RegularExpressions.Regex.IsMatch(
             text,
             UtteranceStart + @"[ \t]*(?:please[ \t]+)?never[ \t]+" + Intensifier
