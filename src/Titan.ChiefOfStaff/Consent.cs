@@ -86,7 +86,11 @@ public static class Consent
                 "no more text",
                 "no more texts",
                 "no more texting",
-                "no more messages"))
+                "no more messages",
+                "no more email",
+                "no more emails",
+                "no more e-mail",
+                "no more e-mails"))
         {
             return true;
         }
@@ -110,12 +114,36 @@ public static class Consent
             return true;
         }
 
+        if (OrdinaryChannelRefusal(straight))
+        {
+            return true;
+        }
+
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
             @"\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline);
+    }
+
+    // "No more texts" already holds. Ordinary SMS/email refusals such as
+    // "please no texts", "I don't want texts", "quit texting me", and
+    // "do not send me any texts" never match don't/never plus a bare channel.
+    private static bool OrdinaryChannelRefusal(string text)
+    {
+        const System.Text.RegularExpressions.RegexOptions Options =
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
+
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"\bplease\s+no\s+(?:more\s+)?(?:texts?|e-?mails?|sms|messages?)\b"
+            + @"|\b(?:i|we)\s+(?:don'?t|do\s+not)\s+want\s+(?:any\s+|more\s+)?(?:texts?|e-?mails?|sms|messages?)\b"
+            + @"|\bquit\s+(?:texting|e-?mailing|messaging)\s+me\b"
+            + @"|\b(?:don'?t|do\s+not)\s+send\s+(?:me\s+)?(?:any\s+|more\s+)?(?:texts?|e-?mails?|sms|messages?)\b"
+            + @"|\bno\s+(?:texts?|e-?mails?|sms)\s+please\b",
+            Options);
     }
 
     // A refusal can name several channels or include "ever". Use base-form

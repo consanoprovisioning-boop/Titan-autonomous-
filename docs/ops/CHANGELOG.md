@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2027-01-01 — Ordinary SMS and email refusals hold
+
+`Consent.BlockReason` held `no more texts` but not `no more emails`. Ordinary refusals such as `please no texts`, `I don't want texts`, `quit texting me`, and `do not send me any texts` also stayed qualified on a verified profile. Those histories now take the same SMS/email consent hold. Notes such as `Please send more emails about the Sentra` stay eligible.
+
 ## 2026-12-31 — PR #84 Bugbot consent phrases
 
 Coordinated never-channel refusals now hold when the list also names a voice channel (“Never text, email, or call me”). Intensified and combined SMS/email refusals from the review (“never email or text me”, “Don't ever email me”, curly-apostrophe “Don’t email or text me”) stay blocked. Descriptive notes that someone never texts or emails back still do not become opt-outs. Theory cases cover each reviewed phrase. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.
