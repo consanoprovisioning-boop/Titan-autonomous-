@@ -91,9 +91,11 @@ public static class Consent
             return true;
         }
 
+        // "Stop by" is an ordinary visit action, not the STOP carrier keyword.
+        // Keep all other STOP/DNT detection unchanged.
         if (System.Text.RegularExpressions.Regex.IsMatch(
                 text,
-                @"\b(?:stop|stopall|dnt)\b",
+                @"\b(?:stop(?!\s+by\b)|stopall|dnt)\b|\bstop\s+by\s+(?:sms|text|e-?mail|message)\b",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase))
         {
             return true;
@@ -118,12 +120,11 @@ public static class Consent
             | System.Text.RegularExpressions.RegexOptions.Multiline);
     }
 
-    // A refusal can name several channels or include "ever". Use base-form
-    // verbs, not plural/conjugated forms ("he never texts me", "Customer never
-    // texts me back"). The "never" imperative must start a clause or reported
-    // utterance; ordinary narrative such as "they never email me" is not itself
-    // a revocation. A joined "call" does not drop an SMS/email opt-out, including
-    // when call is named first.
+    // Keep a refusal tied to an imperative or a reported request. Ordinary
+    // narrative ("they never email me") is not a revocation. Coordinated
+    // requests can include voice or in-person actions, but must contain an
+    // SMS/email action to set this gate. Unicode whitespace and line wraps
+    // are permitted between tokens.
     private static bool ExplicitChannelRefusal(string text)
     {
         const System.Text.RegularExpressions.RegexOptions Options =
@@ -131,32 +132,44 @@ public static class Consent
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline;
 
-        const string Channel = @"(?:text|e-?mail|sms|message)\b";
-        // A coordinated refusal may name call first ("Don't call or text me",
-        // "Never call, text, or email me"). Call-only stays a phone request.
-        const string ChannelOrCall = @"(?:text|e-?mail|sms|message|call)\b";
-        const string Join = @"(?:[ \t]*,[ \t]*(?:(?:and/or|and|or)[ \t]+)?|[ \t]*/[ \t]*|[ \t]+(?:and/or|and|or)[ \t]+)";
-        const string Channels =
-            "(?:" + Channel + "(?:" + Join + ChannelOrCall + ")*|"
-            + @"call\b(?:" + Join + ChannelOrCall + ")*" + Join + Channel
-            + "(?:" + Join + ChannelOrCall + ")*)";
-        const string SendToMe = @"send[ \t]+me[ \t]+(?:texts?|e-?mails?|sms|messages?)\b";
-        const string Intensifier = @"(?:(?:ever|again|please)[ \t]+)*";
+        const string Channel = @"(?:text(?:[\s-]+message)?|e-?mail|sms|message)\b";
+        const string OtherAction = @"(?:call|visit|drop\s+by|stop\s+by|come\s+by)\b";
+        const string Join = @"(?:\s*,\s*(?:(?:and/or|and|or|nor)\s+)?|\s*/\s*|\s+(?:and/or|and|or|nor)\s+)";
+        const string Recipient = @"(?:me|us|them|him|her)\b";
+        const string OptionalRecipient = @"(?:\s+" + Recipient + ")?";
+        const string MessageNoun = @"(?:texts?(?:[\s-]+messages?)?|e-?mails?|sms|messages?)\b";
+        const string SendToRecipient = @"send\s+(?:" + Recipient + @"\s+" + MessageNoun
+            + "|" + MessageNoun + @"\s+to\s+" + Recipient + ")";
+        const string MessageAction = "(?:" + Channel + "|" + SendToRecipient + ")";
+        // At least one message channel is mandatory. Other actions (with an
+        // optional recipient) may precede it: "never call me or text me".
+        const string Channels = "(?:" + OtherAction + OptionalRecipient + Join + ")*" + MessageAction
+            + "(?:" + OptionalRecipient + Join + "(?:" + MessageAction + "|" + OtherAction + "))*";
+        const string Intensifier = @"(?:(?:ever|again|please)\s+)*";
 
         if (System.Text.RegularExpressions.Regex.IsMatch(
                 text,
-                @"\b(?:don'?t|do[ \t]+not)[ \t]+" + Intensifier + "(?:" + Channels + "|" + SendToMe + ")",
+                @"\b(?:don'?t|do\s+not)\s+" + Intensifier + Channels,
                 Options))
         {
             return true;
         }
 
-        const string UtteranceStart = @"(?:^|[\r\n.!?;:""“”']|\b(?:inbound(?:[ \t]+(?:sms|email))?|said|replied|texted|wrote|asked|requested|sent|told[ \t]+(?:me|us))\b[ \t]*[:\-]?[ \t]*)";
-        const string RecipientOrEnd = @"(?:[ \t]+(?:me|again)\b|(?=[ \t]*(?:[,.!?""“”']|\r?$)))";
+        // A comma, conjunction, bullet, or reported infinitive can introduce
+        // a direct request. Do not treat a narrative subject ("they never")
+        // or a reported statement ("said that they never") as an imperative.
+        const string ReportedRequest = @"\b(?:asked|requested|told|instructed|warned|advised)\s+(?:(?:us|me|them|you|him|her)\s+)?to\b"
+            + @"|\b(?:asked|requested|insisted|demanded)\s+that\s+(?:we|I|you)\b";
+        const string UtteranceStart = @"(?:^|[\r\n,;:.!?…""“”'–—]|\b(?:and|but|so)\b\s+"
+            + @"|\b(?:inbound(?:\s+(?:sms|email))?|said|replied|texted|wrote|asked|requested|sent|told\s+(?:me|us))\b\s*[:\-]?\s*"
+            + "|" + ReportedRequest + ")";
+        // A new coordinated item can be a non-channel request ("never
+        // text or visit me"); it must not erase the preceding refusal.
+        const string RecipientOrEnd = @"(?:\s+(?:" + Recipient + @"|again\b)|(?=\s*(?:[,;.!?…""“”']|\r?$))|(?=" + Join + "))";
         return System.Text.RegularExpressions.Regex.IsMatch(
             text,
-            UtteranceStart + @"[ \t]*(?:please[ \t]+)?never[ \t]+" + Intensifier
-                + "(?:" + Channels + RecipientOrEnd + "|" + SendToMe + ")",
+            UtteranceStart + @"\s*(?:[-*•]\s*)?(?:please\s+)?never\s+" + Intensifier
+                + Channels + RecipientOrEnd,
             Options);
     }
 
@@ -189,7 +202,7 @@ public static class Consent
         var straight = StraightApostrophes(text);
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
-            @"\b(?:don'?t|do\s+not)\s+contact\b",
+            @"\b(?:don'?t|do\s+not)\s+(?:(?:ever|again|please)\s+)*contact\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }

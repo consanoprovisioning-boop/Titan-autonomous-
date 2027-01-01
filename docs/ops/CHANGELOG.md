@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2026-12-31 — PR #85 comprehensive consent regression follow-up
+
+The SMS/email refusal gate recognizes direct and reported opt-outs after punctuation, bullets, conjunctions, and reported commands; Unicode whitespace and wrapped lines; compound text-message verbs; channel lists with voice/in-person actions and per-action recipients; and requests not to send text messages. It preserves explicit carrier STOP, STOPALL and DNT (including reported STOP by text) while distinguishing an ordinary “stop by” visit. Intensified general contact refusals also hold. Descriptive history and phone-only refusals remain outside the SMS/email consent gate. Unverified organizer rows and incorrect assignment remain held by the existing policy. Regression cases exercise the consent predicate and verified-profile eligibility. The Windows x64 managed assembly and PDB were rebuilt against the unchanged distribution dependencies and the checksum manifest refreshed; no host launch or live CRM sends occurred.
+
 ## 2026-12-31 — Call-first channel refusals hold
 
 A coordinated refusal that names call before text or email (“Don't call or text me”, “Never call, text, or email me”) now takes the same SMS/email consent hold as “Never text or call me”. Call-only wording stays outside that SMS/email block. A comma after “never text” also ends the refusal clause. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.
