@@ -125,6 +125,12 @@ public class PolicyTests
         Assert.Contains("consent", Consent.BlockReason("Do not SMS me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Don't SMS me anymore") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("No more texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("No more emails") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Inbound SMS: please no texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("I don't want texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Quit texting me") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Do not send me any texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("No emails please") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("optout") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Email opted out") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Customer opted-out of SMS") ?? "", StringComparison.OrdinalIgnoreCase);
@@ -158,6 +164,9 @@ public class PolicyTests
         Assert.Null(Consent.BlockReason("Please leave the trade alone until I decide."));
         Assert.Null(Consent.BlockReason("I never contacted the co-buyer. Interested in a Sentra."));
         Assert.Null(Consent.BlockReason("Please contact me, I never got the last email."));
+        Assert.Null(Consent.BlockReason("Please send more emails about the Sentra."));
+        Assert.Null(Consent.BlockReason("I want texts when the truck arrives."));
+        Assert.Null(Consent.BlockReason("Customer quit texting his wife about the trade."));
 
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
         var cancelReply = new OrganizerRow(
@@ -342,6 +351,11 @@ public class PolicyTests
     [InlineData("Don't text me anymore")]
     [InlineData("Don’t email me")]
     [InlineData("Do not email")]
+    [InlineData("No more emails")]
+    [InlineData("please no texts")]
+    [InlineData("I don't want any emails")]
+    [InlineData("Quit texting me")]
+    [InlineData("Do not send me any texts")]
     [InlineData("STOPALL")]
     [InlineData("DNT")]
     public void Explicit_channel_refusal_blocks_verified_profile(string history)
