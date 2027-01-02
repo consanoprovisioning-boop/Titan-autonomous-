@@ -312,10 +312,49 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("Don't call me, text me instead. Never email me.")]
+    [InlineData("STOP. Don't call me, text me instead.")]
+    [InlineData("Don't call me, please text me, but never email me.")]
+    [InlineData("Never call or text me; email me instead.")]
+    [InlineData("Thanks, never text me.")]
+    [InlineData("I appreciate it but never email me again.")]
+    [InlineData("Customer asked us to never email me.")]
+    [InlineData("Customer asked us to never text them.")]
+    [InlineData("Customer requested that we never email them.")]
+    [InlineData("Customer told me to never message her.")]
+    [InlineData("- Never text me.")]
+    [InlineData("• Never email me.")]
+    [InlineData("Thanks—never email me.")]
+    [InlineData("Never\u00a0text me.")]
+    [InlineData("Please don't\u00a0ever\u00a0email me.")]
+    [InlineData("Never\nemail me.")]
+    [InlineData("Do\t not\u00a0text me.")]
+    [InlineData("Never text; thanks.")]
+    [InlineData("Never text or visit me.")]
+    [InlineData("Never email and stop by my house.")]
+    [InlineData("Never call, visit, or text me.")]
+    [InlineData("Never call me or text me.")]
+    [InlineData("Don't call me or text me.")]
+    [InlineData("Never call me, visit me, or email me.")]
+    [InlineData("Never call me or send me text messages.")]
+    [InlineData("Never call nor email me.")]
+    [InlineData("Never text message me.")]
+    [InlineData("Never text-message me.")]
+    [InlineData("Never send me text messages.")]
+    [InlineData("Never send text messages to me.")]
+    [InlineData("Please don't ever send text messages to me.")]
     [InlineData("Never text me")]
     [InlineData("Never text or email me")]
     [InlineData("never email or text me")]
     [InlineData("Never text, email, or call me")]
+    [InlineData("Never call or text me")]
+    [InlineData("Don't call or text me")]
+    [InlineData("Never call, text, or email me")]
+    [InlineData("Don't call, text, or email me")]
+    [InlineData("please don't call or text")]
+    [InlineData("Inbound SMS: never call or text me")]
+    [InlineData("Customer said don't call or text me")]
+    [InlineData("never text, thanks")]
     [InlineData("never text and email me")]
     [InlineData("never ever text me")]
     [InlineData("Never email and text me")]
@@ -342,18 +381,32 @@ public class PolicyTests
     [InlineData("Don't text me anymore")]
     [InlineData("Don’t email me")]
     [InlineData("Do not email")]
+    [InlineData("STOP")]
+    [InlineData("Customer replied STOP")]
+    [InlineData("Customer replied STOP by text")]
+    [InlineData("STOP by SMS")]
+    [InlineData("Please stop texting me")]
     [InlineData("STOPALL")]
     [InlineData("DNT")]
     public void Explicit_channel_refusal_blocks_verified_profile(string history)
     {
+        Assert.Contains("consent", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
         var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
         var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
             null, null, true, history, ProfileHistoryVerified: true);
         Assert.Contains("consent", WorkOrder.HoldReason(row, now) ?? "");
     }
 
+    [Fact]
+    public void Formal_phone_refusal_with_text_preference_keeps_phone_hold()
+    {
+        var history = "Do not call me, text me instead.";
+        Assert.Contains("Do-not-call", Consent.BlockReason(history) ?? "");
+    }
+
     [Theory]
     [InlineData("don't contact me")]
+    [InlineData("Please don’t ever contact me")]
     public void Explicit_contact_refusal_holds_verified_profile(string history)
     {
         Assert.Contains("asked off", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
@@ -364,6 +417,25 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("Don't call me, text me instead.")]
+    [InlineData("Don't call, email me instead.")]
+    [InlineData("Don't call me and text me instead.")]
+    [InlineData("Never call me, please text me.")]
+    [InlineData("Don't call me, only email me.")]
+    [InlineData("Don't call me, text me only.")]
+    [InlineData("Don't call me, please text me about the Sentra.")]
+    [InlineData("Never text and drive.")]
+    [InlineData("Never text and drive. Customer wants a Sentra.")]
+    [InlineData("Never email and drive.")]
+    [InlineData("I never text message customers.")]
+    [InlineData("They never text message me.")]
+    [InlineData("Customer said that they never text me.")]
+    [InlineData("We spoke, but he never emails me back.")]
+    [InlineData("Never call or visit me.")]
+    [InlineData("Never call me but email me.")]
+    [InlineData("Don't call me; email me instead.")]
+    [InlineData("Don't call or stop by.")]
+    [InlineData("I will stop by tomorrow.")]
     [InlineData("He never texts me")]
     [InlineData("She never emails me")]
     [InlineData("Customer never texts me back")]
@@ -375,6 +447,8 @@ public class PolicyTests
     [InlineData("I never got the last email")]
     [InlineData("Customer didnt answer")]
     [InlineData("Customer couldnt attend")]
+    [InlineData("don't call me")]
+    [InlineData("never call me")]
     public void Ordinary_non_refusal_does_not_block_consent(string history)
     {
         Assert.Null(Consent.BlockReason(history));
