@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2027-01-02 — Ordinary list, number, and reach-out refusals hold
+
+`Consent.BlockReason` held `remove me from your list` but not `remove me from texts` or `remove me from emails`. `Lose my number`, `do not reach out`, and `I do not wish to be contacted` also stayed qualified on a verified profile. Those histories now take the same consent hold. `Don't lose my number, I'll call you` and `Please reach out when the Sentra arrives` stay eligible.
+
 ## 2026-12-31 — PR #84 Bugbot consent phrases
 
 Coordinated never-channel refusals now hold when the list also names a voice channel (“Never text, email, or call me”). Intensified and combined SMS/email refusals from the review (“never email or text me”, “Don't ever email me”, curly-apostrophe “Don’t email or text me”) stay blocked. Descriptive notes that someone never texts or emails back still do not become opt-outs. Theory cases cover each reviewed phrase. The Windows x64 host, checksums, and launch exe hash were refreshed. No CRM session or customer sends occurred.

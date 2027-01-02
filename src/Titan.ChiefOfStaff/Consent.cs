@@ -110,12 +110,32 @@ public static class Consent
             return true;
         }
 
+        if (OrdinaryListOrNumberRefusal(straight))
+        {
+            return true;
+        }
+
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
-            @"\b(?:please\s+)?remove\s+me\s+from\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|\btake\s+me\s+off\s+(?:your|this|the)\s+(?:list|texts?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
+            @"\b(?:please\s+)?remove\s+me\s+from\s+(?:(?:your|this|the)\s+)?(?:list|texts?|e-?mails?|messages?)\b|\btake\s+me\s+off\s+(?:(?:your|this|the)\s+)?(?:list|texts?|e-?mails?|messages?)\b|(?:^|[\n\r]|inbound(?:\s+sms)?\s*[:\-]?|(?:replied|said|texted|sent)\s*[:\-]?)\s*(?:please\s+)?remove\s+me\s*[.!]?\s*$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant
             | System.Text.RegularExpressions.RegexOptions.Multiline);
+    }
+
+    // "Remove me from your list" already holds. Ordinary wording drops the
+    // determiner ("remove me from texts") or asks to lose the number. "Don't
+    // lose my number" is a request to keep the number and must stay eligible.
+    private static bool OrdinaryListOrNumberRefusal(string text)
+    {
+        const System.Text.RegularExpressions.RegexOptions Options =
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
+
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            text,
+            @"(?<!\b(?:don'?t|do\s+not|never)\s+)(?:please\s+)?(?:lose|delete)\s+my\s+(?:number|phone)\b",
+            Options);
     }
 
     // A refusal can name several channels or include "ever". Use base-form
@@ -185,7 +205,7 @@ public static class Consent
         var straight = StraightApostrophes(text);
         return System.Text.RegularExpressions.Regex.IsMatch(
             straight,
-            @"\b(?:don'?t|do\s+not)\s+contact\b",
+            @"\b(?:don'?t|do\s+not)\s+(?:contact|reach\s+out)\b|\b(?:don'?t|do\s+not)\s+wish\s+to\s+be\s+contacted\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase
             | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }

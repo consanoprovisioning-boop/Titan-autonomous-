@@ -121,7 +121,11 @@ public class PolicyTests
         Assert.Contains("consent", Consent.BlockReason("Please remove me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Inbound SMS: Please remove me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Remove me from your list") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please remove me from texts") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please remove me from emails") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Take me off your list") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Lose my number") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("consent", Consent.BlockReason("Please delete my number") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Do not SMS me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("Don't SMS me anymore") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("consent", Consent.BlockReason("No more texts") ?? "", StringComparison.OrdinalIgnoreCase);
@@ -133,6 +137,8 @@ public class PolicyTests
         Assert.Contains("consent", Consent.BlockReason("Customer is opting out of SMS") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Please don't contact me") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Don\u2019t contact me again") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("Please do not reach out") ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asked off", Consent.BlockReason("I do not wish to be contacted") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Funding", Consent.BlockReason("unable to obtain funding") ?? "");
         Assert.Contains("asked off", Consent.BlockReason("Customer said I'm not in market") ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Contains("asked off", Consent.BlockReason("Inbound SMS: not in market right now") ?? "", StringComparison.OrdinalIgnoreCase);
@@ -152,6 +158,8 @@ public class PolicyTests
         Assert.Null(Consent.BlockReason("Please cancel my appointment"));
         Assert.Null(Consent.BlockReason("I'll come at the end of the month"));
         Assert.Null(Consent.BlockReason("Please remove me from Saturday's appointment"));
+        Assert.Null(Consent.BlockReason("Don't lose my number, I'll call you."));
+        Assert.Null(Consent.BlockReason("Please reach out when the Sentra arrives."));
         Assert.Null(Consent.BlockReason("Works in marketing and asked about a Sentra."));
         Assert.Null(Consent.BlockReason("Customer opted for the Saturday visit."));
         Assert.Null(Consent.BlockReason("Please opt me into the Saturday visit."));
@@ -354,6 +362,8 @@ public class PolicyTests
 
     [Theory]
     [InlineData("don't contact me")]
+    [InlineData("Please do not reach out")]
+    [InlineData("I do not wish to be contacted")]
     public void Explicit_contact_refusal_holds_verified_profile(string history)
     {
         Assert.Contains("asked off", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
@@ -361,6 +371,20 @@ public class PolicyTests
         var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
             null, null, true, history, ProfileHistoryVerified: true);
         Assert.Contains("asked off", WorkOrder.HoldReason(row, now) ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("Please remove me from texts")]
+    [InlineData("Please remove me from emails")]
+    [InlineData("Lose my number")]
+    [InlineData("Please delete my number")]
+    public void Ordinary_list_or_number_refusal_holds_verified_profile(string history)
+    {
+        Assert.Contains("consent", Consent.BlockReason(history) ?? "", StringComparison.OrdinalIgnoreCase);
+        var now = new DateTimeOffset(2026, 9, 25, 12, 0, 0, TimeSpan.FromHours(-4));
+        var row = new OrganizerRow("fixture", "Bordine, Glenn", WorkQueue.NewLeads,
+            null, null, true, history, ProfileHistoryVerified: true);
+        Assert.Contains("consent", WorkOrder.HoldReason(row, now) ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
