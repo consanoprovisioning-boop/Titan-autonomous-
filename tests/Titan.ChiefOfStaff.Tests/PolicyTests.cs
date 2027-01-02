@@ -312,6 +312,10 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("Don't call me, text me instead. Never email me.")]
+    [InlineData("STOP. Don't call me, text me instead.")]
+    [InlineData("Don't call me, please text me, but never email me.")]
+    [InlineData("Never call or text me; email me instead.")]
     [InlineData("Thanks, never text me.")]
     [InlineData("I appreciate it but never email me again.")]
     [InlineData("Customer asked us to never email me.")]
@@ -393,6 +397,13 @@ public class PolicyTests
         Assert.Contains("consent", WorkOrder.HoldReason(row, now) ?? "");
     }
 
+    [Fact]
+    public void Formal_phone_refusal_with_text_preference_keeps_phone_hold()
+    {
+        var history = "Do not call me, text me instead.";
+        Assert.Contains("Do-not-call", Consent.BlockReason(history) ?? "");
+    }
+
     [Theory]
     [InlineData("don't contact me")]
     [InlineData("Please don’t ever contact me")]
@@ -406,6 +417,16 @@ public class PolicyTests
     }
 
     [Theory]
+    [InlineData("Don't call me, text me instead.")]
+    [InlineData("Don't call, email me instead.")]
+    [InlineData("Don't call me and text me instead.")]
+    [InlineData("Never call me, please text me.")]
+    [InlineData("Don't call me, only email me.")]
+    [InlineData("Don't call me, text me only.")]
+    [InlineData("Don't call me, please text me about the Sentra.")]
+    [InlineData("Never text and drive.")]
+    [InlineData("Never text and drive. Customer wants a Sentra.")]
+    [InlineData("Never email and drive.")]
     [InlineData("I never text message customers.")]
     [InlineData("They never text message me.")]
     [InlineData("Customer said that they never text me.")]

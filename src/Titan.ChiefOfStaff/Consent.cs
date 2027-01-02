@@ -147,6 +147,23 @@ public static class Consent
             + "(?:" + OptionalRecipient + Join + "(?:" + MessageAction + "|" + OtherAction + "))*";
         const string Intensifier = @"(?:(?:ever|again|please)\s+)*";
 
+        // A completed phone-only refusal can introduce an affirmative message
+        // preference: "don't call me, text me instead". Remove only that
+        // explicit contrast from this SMS/email matcher, not the rest of the
+        // history. A genuine "don't call or text" or an independent refusal
+        // elsewhere must still hold. The original text remains available to
+        // carrier, phone and all-contact gates.
+        const string AlternativeSeparator = @"(?:\s*[,;]\s*|\s+(?:and|but)\s+)";
+        const string PositiveChoice = @"(?:(?:please\s+(?:only\s+)?|only\s+)"
+            + MessageAction + OptionalRecipient + "|" + MessageAction + OptionalRecipient
+            + @"\s+(?:instead|only)\b)";
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"\b(?:don'?t|do\s+not|never)\s+" + Intensifier + @"call\b" + OptionalRecipient
+                + AlternativeSeparator + PositiveChoice,
+            " ; ",
+            Options);
+
         if (System.Text.RegularExpressions.Regex.IsMatch(
                 text,
                 @"\b(?:don'?t|do\s+not)\s+" + Intensifier + Channels,
@@ -163,9 +180,11 @@ public static class Consent
         const string UtteranceStart = @"(?:^|[\r\n,;:.!?…""“”'–—]|\b(?:and|but|so)\b\s+"
             + @"|\b(?:inbound(?:\s+(?:sms|email))?|said|replied|texted|wrote|asked|requested|sent|told\s+(?:me|us))\b\s*[:\-]?\s*"
             + "|" + ReportedRequest + ")";
-        // A new coordinated item can be a non-channel request ("never
-        // text or visit me"); it must not erase the preceding refusal.
-        const string RecipientOrEnd = @"(?:\s+(?:" + Recipient + @"|again\b)|(?=\s*(?:[,;.!?…""“”']|\r?$))|(?=" + Join + "))";
+        // A following known visit/voice action or message noun can be a
+        // coordinated refusal ("never send me texts or emails"). Do not
+        // accept an arbitrary conjunction as a completed refusal: "never
+        // text and drive" is safety advice, not a dealership opt-out.
+        const string RecipientOrEnd = @"(?:\s+(?:" + Recipient + @"|again\b)|(?=\s*(?:[,;.!?…""“”']|\r?$))|(?=" + Join + "(?:" + OtherAction + "|" + MessageNoun + ")))";
         return System.Text.RegularExpressions.Regex.IsMatch(
             text,
             UtteranceStart + @"\s*(?:[-*•]\s*)?(?:please\s+)?never\s+" + Intensifier

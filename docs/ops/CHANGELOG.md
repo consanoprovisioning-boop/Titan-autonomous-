@@ -1,5 +1,9 @@
 # Eleads Valdosta — decision / change log
 
+## 2027-01-01 — PR #85 affirmative choice and driving-advice review
+
+A phone-only refusal followed by an explicit affirmative text/email choice (for example, “don't call me, text me instead”) no longer becomes an SMS/email opt-out. Only the scoped contrast is ignored by the message-refusal matcher; original carrier, phone and all-contact checks and independent refusals remain intact. The never-channel clause no longer terminates at arbitrary conjunctions, so “never text and drive” is not an opt-out. Joined recognized channel nouns and visit/voice actions still preserve genuine refusals. Added positive and negative verified-profile regressions; rebuilt the x64 managed assembly/PDB and refreshed its checksum manifest against unchanged package dependencies. No live CRM access or sends occurred.
+
 ## 2026-12-31 — PR #85 comprehensive consent regression follow-up
 
 The SMS/email refusal gate recognizes direct and reported opt-outs after punctuation, bullets, conjunctions, and reported commands; Unicode whitespace and wrapped lines; compound text-message verbs; channel lists with voice/in-person actions and per-action recipients; and requests not to send text messages. It preserves explicit carrier STOP, STOPALL and DNT (including reported STOP by text) while distinguishing an ordinary “stop by” visit. Intensified general contact refusals also hold. Descriptive history and phone-only refusals remain outside the SMS/email consent gate. Unverified organizer rows and incorrect assignment remain held by the existing policy. Regression cases exercise the consent predicate and verified-profile eligibility. The Windows x64 managed assembly and PDB were rebuilt against the unchanged distribution dependencies and the checksum manifest refreshed; no host launch or live CRM sends occurred.
